@@ -52,7 +52,7 @@ export function HabitRow({ habit, entry, day, onOpen, dimmed }: { habit: Habit; 
     }
     const previous = await writer.read(habit.id, day)
     const count = previous.done_count >= target ? 0 : previous.done_count + 1
-    if (!(await writer.write(habit.id, day, { ...previous, done_count: count, skipped: false }))) return
+    if (!(await writer.write(habit.id, day, { ...previous, done_count: count, skipped: false, missed: false }))) return
     navigator.vibrate?.(10)
     toast(count >= target ? `${emojiOf(habit)} ${habit.name} ${habit.kind === "limit" ? "registrado" : "hecho"}` : count ? `${count}/${target}` : "Desmarcado", {
       action: { label: "Deshacer", onClick: () => writer.write(habit.id, day, previous) },

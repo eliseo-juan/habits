@@ -66,7 +66,7 @@ export function HabitRow({ habit, entry, day, onOpen, dimmed }: Props) {
     }
     const previous = await writer.read(habit.id, day)
     const count = previous.done_count >= target ? 0 : previous.done_count + 1
-    if (!(await writer.write(habit.id, day, { ...previous, done_count: count, skipped: false }))) return
+    if (!(await writer.write(habit.id, day, { ...previous, done_count: count, skipped: false, missed: false }))) return
     Haptics.impactAsync(count >= target ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light)
     toast(count >= target ? `${emojiOf(habit)} ${habit.name} ${habit.kind === "limit" ? "registrado" : "hecho"}` : count ? `${count}/${target}` : "Desmarcado", {
       action: { label: "Deshacer", onClick: () => void writer.write(habit.id, day, previous) },

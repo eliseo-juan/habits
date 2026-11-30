@@ -1,4 +1,4 @@
-import { Check, Minus, X } from "lucide-react"
+import { Check, Minus, Snowflake, X } from "lucide-react"
 import { motion } from "motion/react"
 import type { Status } from "@/lib/rules"
 import { cn } from "@/lib/utils"
@@ -23,6 +23,8 @@ export function HabitRing({ status, count, target, color, size = 44, className }
       </motion.span>
     ) : status === "skipped" ? (
       <Minus className="size-4 text-muted-foreground" />
+    ) : status === "frozen" ? (
+      <Snowflake className="size-4 text-sky-300" />
     ) : status === "failed" ? (
       <X className="size-4 text-rose-400" />
     ) : status === "slipped" ? (
@@ -45,7 +47,7 @@ export function HabitRing({ status, count, target, color, size = 44, className }
           r={radius}
           fill="none"
           strokeWidth={stroke}
-          className={status === "failed" ? "stroke-rose-500/40" : status === "slipped" ? "stroke-amber-400/50" : "stroke-white/20"}
+          className={status === "failed" ? "stroke-rose-500/40" : status === "frozen" ? "stroke-sky-400/50" : status === "slipped" ? "stroke-amber-400/50" : "stroke-white/20"}
         />
         <motion.circle
           cx={size / 2}

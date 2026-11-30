@@ -6,7 +6,10 @@ from app.services.rules import (
     HabitTimeline,
     Schedule,
     day_status,
+    day_statuses,
+    frozen_days,
     logical_date,
+    settled_date,
     summarize,
     today_entry,
 )
@@ -273,3 +276,141 @@ def test_week_cut_short_still_counts_when_the_target_is_met():
     h = timeline([per_week(2)], logs, start=thursday)
     stats = summarize(h, MON, MON + timedelta(days=6), today=MON + timedelta(days=7))
     assert (stats.done, stats.failed) == (1, 0)
+
+
+# --- Missed days, grace period and streak freezes ---------------------------------------------
+
+MISS = DayLog(done_count=0, skipped=False, missed=True)
+
+
+def test_missed_day_fails_right_away_even_today():
+    h = timeline([daily()], {MON: MISS})
+    assert day_status(h, MON, today=MON) is DayStatus.FAILED
+
+
+def test_done_wins_over_a_missed_mark_and_missed_does_not_touch_other_days():
+    h = timeline([daily()], {MON: DayLog(done_count=1, skipped=False, missed=True)})
+    assert day_status(h, MON, today=MON + timedelta(days=1)) is DayStatus.DONE
+    assert (
+        day_status(h, MON + timedelta(days=1), today=MON + timedelta(days=1)) is DayStatus.PENDING
+    )
+
+
+def test_settled_date_waits_for_the_grace_period():
+    tz = "Europe/Madrid"
+    midnight = time(0, 0)
+    morning = datetime(2026, 11, 10, 8, 0, tzinfo=UTC)  # 09:00 Madrid
+    afternoon = datetime(2026, 11, 10, 12, 30, tzinfo=UTC)  # 13:30 Madrid
+    assert logical_date(morning, tz, midnight) == date(2026, 11, 10)
+    assert settled_date(morning, tz, midnight, 12) == date(2026, 11, 9)
+    assert settled_date(afternoon, tz, midnight, 12) == date(2026, 11, 10)
+    assert settled_date(morning, tz, midnight, 0) == date(2026, 11, 10)
+
+
+def test_day_inside_the_grace_period_is_pending_and_keeps_the_streak():
+    days = [MON + timedelta(days=i) for i in range(4)]
+    h = timeline([daily()], {d: done() for d in days[:3]})
+    today, settled = MON + timedelta(days=4), MON + timedelta(days=3)
+    assert day_status(h, days[3], today, settled) is DayStatus.PENDING
+    assert summarize(h, days[0], today, today, settled).current_streak == 3
+    # Once the grace period is over, the same day fails and breaks the streak.
+    assert day_status(h, days[3], today, today) is DayStatus.FAILED
+    assert summarize(h, days[0], today, today, today).current_streak == 0
+
+
+def test_grace_period_also_delays_failing_a_week():
+    h = timeline([per_week(2)], {MON: done()})
+    sunday, monday = MON + timedelta(days=6), MON + timedelta(days=7)
+    assert summarize(h, MON, sunday, monday, MON).failed == 0
+    assert summarize(h, MON, sunday, monday, monday).failed == 1
+
+
+def freezing(every=3, cap=2, **kwargs):
+    return Schedule(
+        effective_from=date(2026, 1, 1), type="daily", freeze_every=every, freeze_max=cap, **kwargs
+    )
+
+
+def run_of(h, n):
+    return summarize(h, MON, MON + timedelta(days=n - 1), MON + timedelta(days=n))
+
+
+def logs_from(pattern):
+    """'x' done, '-' left empty, 's' skipped, 'm' missed; one character per day from Monday."""
+    marks = {"x": done(), "s": SKIP, "m": MISS}
+    return {MON + timedelta(days=i): marks[c] for i, c in enumerate(pattern) if c in marks}
+
+
+def test_freeze_is_earned_every_n_days_and_covers_a_failure():
+    h = timeline([freezing()], logs_from("xxx-xx"))
+    stats = run_of(h, 6)
+    assert stats.current_streak == 5
+    assert stats.best_streak == 5
+    assert (stats.freezes, stats.freeze_max, stats.freeze_progress) == (0, 2, 2)
+    # The covered day still counts as failed in the percentages.
+    assert (stats.done, stats.failed) == (5, 1)
+
+
+def test_a_failure_without_a_freeze_resets_streak_and_bank():
+    h = timeline([freezing(every=3)], logs_from("xx-xxx"))
+    stats = run_of(h, 6)
+    assert stats.current_streak == 3
+    assert stats.best_streak == 3
+    assert (stats.freezes, stats.freeze_progress) == (1, 0)
+
+
+def test_bank_is_capped_and_reset_when_the_streak_breaks():
+    h = timeline([freezing(every=2, cap=2)], logs_from("xxxxxx---"))
+    stats = run_of(h, 9)
+    # six done earn three freezes but only two fit; two failures spend them, the third breaks.
+    assert stats.current_streak == 0
+    assert stats.best_streak == 6
+    assert stats.freezes == 0
+
+
+def test_skipped_days_neither_earn_nor_spend_freezes():
+    h = timeline([freezing(every=2)], logs_from("xsx"))
+    stats = run_of(h, 3)
+    assert (stats.current_streak, stats.freezes, stats.freeze_progress) == (2, 1, 0)
+
+
+def test_freezes_do_nothing_when_off():
+    h = timeline([daily()], logs_from("xxx-xx"))
+    stats = run_of(h, 6)
+    assert (stats.current_streak, stats.best_streak, stats.freezes) == (2, 3, 0)
+
+
+def test_freeze_settings_are_versioned_by_effective_from():
+    later = Schedule(
+        effective_from=MON + timedelta(days=3), type="daily", freeze_every=2, freeze_max=1
+    )
+    # The failure before the new setting starts has no freeze to use.
+    h = timeline([daily(), later], logs_from("xx-xx"))
+    stats = run_of(h, 5)
+    assert (stats.current_streak, stats.best_streak) == (2, 2)
+
+
+def test_frozen_days_show_in_the_calendar():
+    h = timeline([freezing()], logs_from("xxx-xx"))
+    today = MON + timedelta(days=6)
+    statuses = day_statuses(h, MON, MON + timedelta(days=5), today)
+    assert statuses[MON + timedelta(days=3)] is DayStatus.FROZEN
+    assert statuses[MON] is DayStatus.DONE
+    assert frozen_days(h, today) == {MON + timedelta(days=3)}
+
+
+def test_weekly_habits_earn_and_spend_freezes_per_week():
+    sched = Schedule(
+        effective_from=date(2026, 1, 1),
+        type="times_per_period",
+        period_unit="week",
+        period_target=1,
+        freeze_every=2,
+        freeze_max=1,
+    )
+    weeks = [MON + timedelta(weeks=i) for i in range(4)]
+    h = timeline([sched], {weeks[0]: done(), weeks[1]: done(), weeks[3]: done()})
+    today = MON + timedelta(weeks=4, days=1)
+    stats = summarize(h, MON, today, today)
+    # Two weeks done earn a freeze, the empty third week spends it, the fourth is done again.
+    assert (stats.current_streak, stats.best_streak, stats.freezes) == (3, 3, 0)

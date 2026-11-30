@@ -7,5 +7,5 @@ class Notification:
     message: str = ""
     done_url: str | None = None
     habit_id: int | None = None
-    skip_url: str | None = None
+    miss_url: str | None = None
     snooze_url: str | None = None

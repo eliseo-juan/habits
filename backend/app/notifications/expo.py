@@ -15,13 +15,13 @@ def send_expo(config: dict, notification: Notification, client: httpx.Client | N
     data = {
         "habitId": notification.habit_id,
         "doneUrl": notification.done_url,
-        "skipUrl": notification.skip_url,
+        "missUrl": notification.miss_url,
         "snoozeUrl": notification.snooze_url,
     }
     body: dict = {"to": config["token"], "priority": "high", "data": data}
     if buttons and config.get("platform") == "android":
         # Android shows a push that carries a title and body by itself whenever the app is in the background, so the
-        # app never gets to add the Hecho / Ignorar / Posponer buttons. Sent without them (data-only), the app
+        # app never gets to add the Hecho / No lo hice / Posponer buttons. Sent without them (data-only), the app
         # receives it and shows it itself, buttons included.
         data["title"] = notification.title
         data["message"] = notification.message
@@ -32,7 +32,7 @@ def send_expo(config: dict, notification: Notification, client: httpx.Client | N
         body["body"] = notification.message
     if buttons:
         body["categoryId"] = (
-            "habit-reminder"  # gives the notification its Hecho / Ignorar / Posponer buttons
+            "habit-reminder"  # gives the notification its Hecho / No lo hice / Posponer buttons
         )
     return _post(body, config, client)
 

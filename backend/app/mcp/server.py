@@ -27,7 +27,11 @@ mcp = MCPServer(
     name="habits",
     instructions=(
         "Habit tracker. Dates are ISO (YYYY-MM-DD) in the user's timezone; omit a date to mean today. "
-        "Past dates can be marked or corrected. Skipped days do not count for or against stats. "
+        "Past dates can be marked or corrected. Skipped days are excused: they do not count for or against stats. "
+        "A due day left unmarked fails once the user's grace period after it ends has passed; "
+        "'miss' records that the user did not do it, failing the day right away. "
+        "A habit can bank streak freezes (freeze_every / freeze_max): one is earned every freeze_every "
+        "units done in a row, and a failed day spends one to keep the streak alive. "
         "A habit's kind is 'build' (success is doing it) or 'limit' (success is not doing it): "
         "marking a limit habit done records that the user did the thing they are limiting."
     ),
@@ -102,6 +106,7 @@ def _log_result(log) -> dict[str, Any]:
         "date": log.date.isoformat(),
         "done_count": log.done_count,
         "skipped": log.skipped,
+        "missed": log.missed,
     }
 
 
@@ -125,8 +130,18 @@ def set_day(habit_id: int, day: str, done_count: int, note: str | None = None) -
 
 
 @mcp.tool()
+def miss(habit_id: int, day: str | None = None) -> dict[str, Any]:
+    """Record that the user did NOT do a habit on a day (default today): the day fails now, without waiting for the grace period. A streak freeze may cover it."""
+    with _session(write=True) as (db, principal):
+        data = LogPut(done_count=0, missed=True)
+        return _log_result(
+            logs.set_log(db, principal, habit_id, _day(principal, day), data, utcnow())
+        )
+
+
+@mcp.tool()
 def skip(habit_id: int, day: str | None = None) -> dict[str, Any]:
-    """Mark a habit as skipped on a day (default today); skipped days don't count."""
+    """Excuse a habit on a day (default today), e.g. illness or travel: excused days count neither for nor against, and never break a streak. Use miss when the user simply did not do it."""
     with _session(write=True) as (db, principal):
         data = LogPut(done_count=0, skipped=True)
         return _log_result(
@@ -158,12 +173,16 @@ def create_habit(
     icon: str | None = None,
     color: str | None = None,
     priority: int = 0,
+    freeze_every: int = 0,
+    freeze_max: int = 0,
 ) -> dict[str, Any]:
     """Create a habit. weekdays: 0 = Monday … 6 = Sunday. times_per_period needs period_unit and period_target.
 
     kind 'limit' is for things to avoid: daily = never, weekdays = never on those days,
     times_per_period = at most period_target days per week or month. Kind cannot change later.
     priority is a colored flag: 0 none, 1 low (blue), 2 medium (yellow), 3 high (red).
+    Streak freezes: one is earned every freeze_every units done in a row (days, or weeks or months
+    for times_per_period), banking at most freeze_max; both 0 turns them off.
     """
     with _session(write=True) as (db, principal):
         data = HabitCreate(
@@ -179,6 +198,8 @@ def create_habit(
                 weekdays=weekdays,
                 period_unit=period_unit,
                 period_target=period_target,
+                freeze_every=freeze_every,
+                freeze_max=freeze_max,
             ),
         )
         habit = habits.create_habit(db, principal.user, data, utcnow())
@@ -224,8 +245,14 @@ def change_schedule(
     weekdays: list[int] | None = None,
     period_unit: Literal["week", "month"] | None = None,
     period_target: int | None = None,
+    freeze_every: int | None = None,
+    freeze_max: int | None = None,
 ) -> dict[str, Any]:
-    """Change a habit's frequency from a date on (past dates allowed); recorded days are never changed."""
+    """Change a habit's frequency and/or streak freezes from a date on (past dates allowed); recorded days are never changed.
+
+    Leave freeze_every and freeze_max out to keep the freezes in effect; pass both (0 and 0 to turn them off).
+    """
+    freezes = {"freeze_every": freeze_every, "freeze_max": freeze_max}
     with _session(write=True) as (db, principal):
         data = ScheduleCreate(
             effective_from=date.fromisoformat(effective_from),
@@ -234,6 +261,7 @@ def change_schedule(
             weekdays=weekdays,
             period_unit=period_unit,
             period_target=period_target,
+            **{k: v for k, v in freezes.items() if v is not None},
         )
         habit = habits.set_schedule(db, principal.user, habit_id, data)
         return _habit_line(habit, user_today(principal.user, utcnow()))
@@ -245,13 +273,14 @@ _SHORT = {
     "skipped": "s",
     "pending": ".",
     "slipped": "o",
+    "frozen": "f",
     "not_due": " ",
 }
 
 
 @mcp.tool()
 def month_stats(month: str) -> dict[str, Any]:
-    """Monthly view (month = YYYY-MM). days is one character per day: x done, - failed, s skipped, . pending, o slipped within a limit habit's allowance, space not due."""
+    """Monthly view (month = YYYY-MM). days is one character per day: x done, - failed, s skipped, . pending, o slipped within a limit habit's allowance, f failed but covered by a streak freeze, space not due."""
     year, number = (int(part) for part in month.split("-"))
     with _session() as (db, principal):
         view = views.month_view(db, principal.user, year, number, utcnow())

@@ -16,8 +16,8 @@ const ACTION_TASK = "habits-notification-action"
 
 // Android runs this when a notification button is tapped, even with the app closed. It needs no login: the signed,
 // single-use link in the push is the credential, so a leaked notification never exposes a token.
-const ACTION_URLS: Record<string, string> = { done: "doneUrl", skip: "skipUrl", snooze: "snoozeUrl" }
-const ACTION_DONE: Record<string, string> = { done: "marcado como hecho", skip: "ignorado hoy", snooze: "pospuesto una hora" }
+const ACTION_URLS: Record<string, string> = { done: "doneUrl", miss: "missUrl", snooze: "snoozeUrl" }
+const ACTION_DONE: Record<string, string> = { done: "marcado como hecho", miss: "marcado como no hecho", snooze: "pospuesto una hora" }
 
 // In a background task the notification arrives as the raw native bundle: its data is a JSON string in `dataString`,
 // not the parsed `data` object the app sees.
@@ -62,7 +62,7 @@ if (Platform.OS === "android") void Notifications.registerTaskAsync(ACTION_TASK)
 const registerCategory = () =>
   Notifications.setNotificationCategoryAsync(CATEGORY, [
     { identifier: "done", buttonTitle: "Hecho", options: { opensAppToForeground: false } },
-    { identifier: "skip", buttonTitle: "Ignorar", options: { opensAppToForeground: false } },
+    { identifier: "miss", buttonTitle: "No lo hice", options: { opensAppToForeground: false } },
     { identifier: "snooze", buttonTitle: "Posponer", options: { opensAppToForeground: false } },
   ])
 

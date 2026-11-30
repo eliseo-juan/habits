@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { Check, Minus, NotebookPen, Plus, SkipForward, Trash2 } from "lucide-react"
+import { Check, Minus, NotebookPen, Plus, SkipForward, Trash2, X } from "lucide-react"
 import { motion, useDragControls } from "motion/react"
 import { Dialog } from "radix-ui"
 import { HabitIcon } from "@/components/habit-row"
@@ -23,14 +23,14 @@ export function DaySheet({ habit, entry, day, onClose }: Props) {
   const drag = useDragControls()
   const target = entry.times_per_day
   const isFuture = day > today
-  const status = log.skipped ? "skipped" : habit.kind === "build" && log.done_count >= target ? "done" : entry.status
+  const status = log.skipped ? "skipped" : log.missed ? "failed" : habit.kind === "build" && log.done_count >= target ? "done" : entry.status
   const current = { ...log, note: note === null ? log.note : note || null }
   const unsavedNote = useRef<string | null>(null)
   const write = (next: DayLog) => {
     unsavedNote.current = null
     return writer.write(habit.id, day, next)
   }
-  const save = (patch: Partial<DayLog>) => write({ ...current, skipped: false, ...patch })
+  const save = (patch: Partial<DayLog>) => write({ ...current, skipped: false, missed: false, ...patch })
   const close = (saved: Promise<boolean>) => saved.then((ok) => ok && onClose())
 
   // Swipe, tap outside and the back button all unmount the sheet, so a typed note is saved on the way out.
@@ -92,11 +92,16 @@ export function DaySheet({ habit, entry, day, onClose }: Props) {
             <Button size="lg" className="h-14 rounded-2xl text-base [&_svg]:size-5" disabled={isFuture} onClick={() => close(save({ done_count: target }))}>
               <Check /> {habit.kind === "limit" ? "Lo hice" : "Hecho"}
             </Button>
-            <div className="grid grid-cols-2 gap-2">
-              <Button size="lg" variant="secondary" className="h-13 rounded-2xl text-base [&_svg]:size-5" disabled={isFuture} onClick={() => close(save({ done_count: 0, skipped: true }))}>
-                <SkipForward /> Saltar
+            <div className={habit.kind === "build" ? "grid grid-cols-3 gap-2" : "grid grid-cols-2 gap-2"}>
+              {habit.kind === "build" && (
+                <Button size="lg" variant="secondary" className="h-13 rounded-2xl text-sm [&_svg]:size-5" disabled={isFuture} onClick={() => close(save({ done_count: 0, missed: true }))}>
+                  <X /> No lo hice
+                </Button>
+              )}
+              <Button size="lg" variant="secondary" className="h-13 rounded-2xl text-sm [&_svg]:size-5" disabled={isFuture} onClick={() => close(save({ done_count: 0, skipped: true }))}>
+                <SkipForward /> Excusar
               </Button>
-              <Button size="lg" variant="secondary" className="h-13 rounded-2xl text-base [&_svg]:size-5" disabled={isFuture} onClick={() => close(write(EMPTY_LOG))}>
+              <Button size="lg" variant="secondary" className="h-13 rounded-2xl text-sm [&_svg]:size-5" disabled={isFuture} onClick={() => close(write(EMPTY_LOG))}>
                 <Trash2 /> Borrar
               </Button>
             </div>

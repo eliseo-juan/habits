@@ -1,4 +1,4 @@
-"""Signed, single-use links for the notification's buttons (done, skip, snooze), so they never carry a personal token."""
+"""Signed, single-use links for the notification's buttons (done, miss, skip, snooze), so they never carry a personal token."""
 
 import hashlib
 import hmac
@@ -53,6 +53,9 @@ def use_action_token(
     elif action == "skip":
         db.flush()
         set_log(db, principal, habit.id, day, LogPut(skipped=True), now)
+    elif action == "miss":
+        db.flush()
+        set_log(db, principal, habit.id, day, LogPut(missed=True), now)
     else:
         db.flush()
         add_done(db, principal, habit.id, day, 1, now)

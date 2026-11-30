@@ -4,9 +4,9 @@ import { toast } from "sonner"
 import { api, HttpError } from "@/lib/api"
 import { EMPTY_LOG, type DayEntry, type DayLog, type Habit, type Status } from "@/lib/rules"
 
-export type Me = { id: number; email: string; display_name: string; timezone: string; day_cutoff: string }
+export type Me = { id: number; email: string; display_name: string; timezone: string; day_cutoff: string; grace_hours: number }
 type YearOut = { year: number; habits: { habit_id: number; percentage: number | null; months: { month: string; percentage: number | null }[]; days: Record<string, Status> }[] }
-type HabitStats = { done: number; failed: number; skipped: number; percentage: number | null; current_streak: number; best_streak: number }
+type HabitStats = { done: number; failed: number; skipped: number; percentage: number | null; current_streak: number; best_streak: number; freezes: number; freeze_max: number; freeze_progress: number }
 type Reminder = { id: number; time_local: string; enabled: boolean }
 
 export const queryClient = new QueryClient({
@@ -69,7 +69,7 @@ export function useLogWriter() {
   const client = useQueryClient()
 
   async function write(habitId: number, day: string, log: DayLog): Promise<boolean> {
-    const empty = !log.done_count && !log.skipped && !log.note
+    const empty = !log.done_count && !log.skipped && !log.missed && !log.note
     try {
       if (empty) {
         await api(`/habits/${habitId}/logs/${day}`, { method: "DELETE" }).catch((error) => {

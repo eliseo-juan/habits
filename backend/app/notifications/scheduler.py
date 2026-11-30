@@ -143,7 +143,7 @@ def send_reminder(
     notification = Notification(
         title=f"{item.habit.icon} {item.habit.name}" if item.habit.icon else item.habit.name,
         done_url=f"{base}/done",
-        skip_url=f"{base}/skip",
+        miss_url=f"{base}/miss",
         snooze_url=f"{base}/snooze",
         habit_id=item.habit.id,
     )

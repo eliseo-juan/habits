@@ -10,7 +10,7 @@ import { useToast } from "@/components/toast"
 import { Button, Fab, SectionTitle } from "@/components/ui"
 import { api } from "@/lib/api"
 import { useReminders, useSession, type Reminder } from "@/lib/data"
-import { colorOf, parse, iso, PRIORITIES, WEEKDAYS, type Habit, type Schedule } from "@/lib/rules"
+import { colorOf, parse, iso, periodUnitLabel, PRIORITIES, WEEKDAYS, type Habit, type Schedule } from "@/lib/rules"
 import { colors, HABIT_COLORS, radius } from "@/theme"
 
 const MONDAY = 1
@@ -21,7 +21,7 @@ const TYPES = [
   { id: "times_per_period", label: "Por periodo" },
 ] as const
 
-const pick = (s: Schedule) => ({ type: s.type, times_per_day: s.times_per_day, weekdays: s.weekdays, period_unit: s.period_unit, period_target: s.period_target })
+const pick = (s: Schedule) => ({ type: s.type, times_per_day: s.times_per_day, weekdays: s.weekdays, period_unit: s.period_unit, period_target: s.period_target, freeze_every: s.freeze_every, freeze_max: s.freeze_max })
 
 function Segments<T extends string>({ options, value, onChange }: { options: readonly { id: T; label: string }[]; value: T; onChange: (id: T) => void }) {
   return (
@@ -163,7 +163,7 @@ export default function HabitFormScreen() {
   const [priority, setPriority] = useState<Habit["priority"]>(habit?.priority ?? 0)
   const [startDate, setStartDate] = useState(habit?.start_date ?? today)
   const [endDate, setEndDate] = useState(habit?.end_date ?? "")
-  const [schedule, setSchedule] = useState<Schedule>(habit?.schedule ?? { type: "daily", times_per_day: 1, weekdays: null, period_unit: null, period_target: null })
+  const [schedule, setSchedule] = useState<Schedule>(habit?.schedule ?? { type: "daily", times_per_day: 1, weekdays: null, period_unit: null, period_target: null, freeze_every: 0, freeze_max: 0 })
   const [busy, setBusy] = useState(false)
   const savedReminders = useReminders(habit?.id ?? -1, { enabled: !!habit }).data
   const [draftReminders, setDraftReminders] = useState<DraftReminder[] | null>(null)
@@ -204,6 +204,8 @@ export default function HabitFormScreen() {
     weekdays: schedule.type === "weekdays" ? schedule.weekdays : null,
     period_unit: schedule.type === "times_per_period" ? schedule.period_unit : null,
     period_target: schedule.type === "times_per_period" ? schedule.period_target : null,
+    freeze_every: schedule.freeze_every,
+    freeze_max: schedule.freeze_max,
   }
 
   async function saveReminders(habitId: number) {
@@ -349,6 +351,44 @@ export default function HabitFormScreen() {
         </View>
 
         {kind === "build" && (!habit || savedReminders) && <RemindersEditor value={reminders} onChange={setDraftReminders} />}
+
+        {kind === "build" && (
+          <View style={{ gap: 8 }}>
+            <SectionTitle>Comodines de racha</SectionTitle>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+              <Text style={{ flex: 1, fontSize: 14, color: colors.mutedForeground }}>Proteger la racha con comodines</Text>
+              <Switch
+                value={schedule.freeze_max > 0}
+                onValueChange={(on) => patch(on ? { freeze_every: schedule.type === "times_per_period" ? 4 : 7, freeze_max: 3 } : { freeze_every: 0, freeze_max: 0 })}
+                trackColor={{ true: colors.primary, false: colors.muted }}
+                accessibilityLabel="Comodines de racha"
+              />
+            </View>
+            {schedule.freeze_max > 0 && (
+              <>
+                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                  <Text style={{ fontSize: 14, color: colors.mutedForeground }}>Uno cada ({periodUnitLabel(schedule)} seguidos)</Text>
+                  <TextInput
+                    keyboardType="number-pad"
+                    style={[styles.field, { width: 96, textAlign: "center" }]}
+                    value={String(schedule.freeze_every)}
+                    onChangeText={(t) => patch({ freeze_every: Math.min(366, Math.max(1, Number(t.replace(/\D/g, "")) || 1)) })}
+                  />
+                </View>
+                <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+                  <Text style={{ fontSize: 14, color: colors.mutedForeground }}>Máximo guardados</Text>
+                  <TextInput
+                    keyboardType="number-pad"
+                    style={[styles.field, { width: 96, textAlign: "center" }]}
+                    value={String(schedule.freeze_max)}
+                    onChangeText={(t) => patch({ freeze_max: Math.min(10, Math.max(1, Number(t.replace(/\D/g, "")) || 1)) })}
+                  />
+                </View>
+                <Text style={styles.hint}>Un día fallado gasta un comodín y la racha sigue. Sin comodines, se rompe y se vacía la reserva.</Text>
+              </>
+            )}
+          </View>
+        )}
 
         <View style={{ gap: 8 }}>
           <SectionTitle>Fechas</SectionTitle>

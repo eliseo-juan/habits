@@ -123,7 +123,8 @@ def create_app() -> FastAPI:
 
     for action, summary in (
         ("done", "Single-use 'done' link sent with a reminder"),
-        ("skip", "Single-use 'skip today' link sent with a reminder"),
+        ("skip", "Single-use 'excuse today' link sent with a reminder"),
+        ("miss", "Single-use 'I did not do it' link sent with a reminder"),
         ("snooze", "Single-use 'remind me in an hour' link sent with a reminder"),
     ):
 

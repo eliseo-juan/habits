@@ -14,6 +14,7 @@ export const DOT: Record<Exclude<Status, "done">, object> = {
   skipped: { backgroundColor: colors.white10 },
   pending: { backgroundColor: colors.white10, borderWidth: 1, borderColor: colors.white20 },
   slipped: { borderWidth: 1, borderColor: colors.amberRing },
+  frozen: { borderWidth: 1, borderColor: colors.skyRing },
   not_due: {},
 }
 export const DOT_TEXT: Record<Exclude<Status, "done">, string> = {
@@ -21,6 +22,7 @@ export const DOT_TEXT: Record<Exclude<Status, "done">, string> = {
   skipped: colors.mutedForeground,
   pending: colors.foreground,
   slipped: colors.amber,
+  frozen: colors.sky,
   not_due: "rgba(182,186,196,0.6)",
 }
 

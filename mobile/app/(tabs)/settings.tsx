@@ -55,6 +55,7 @@ export default function SettingsScreen() {
         <Row icon="person-outline" label="Cuenta" value={me.email} />
         <Row icon="globe-outline" label="Zona horaria" value={me.timezone} />
         <Row icon="time-outline" label="El día termina a las" value={me.day_cutoff.slice(0, 5)} />
+        <Row icon="hourglass-outline" label="Margen para marcar un día" value={`${me.grace_hours} h`} />
         <Row icon="server-outline" label="Servidor" value={(baseUrl ?? "").replace(/^https?:\/\//, "")} />
         <Row icon="information-circle-outline" label="Versión" value={appVersionLabel()} onPress={() => router.push("/version")} last />
       </Card>

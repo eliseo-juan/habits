@@ -136,6 +136,7 @@ class UserView(ReadOnlyView, model=User):
         User.role,
         User.timezone,
         User.day_cutoff,
+        User.grace_hours,
         User.disabled,
         User.created_at,
     )
