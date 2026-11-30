@@ -1,4 +1,4 @@
-export type Status = "done" | "failed" | "skipped" | "pending" | "slipped" | "not_due"
+export type Status = "done" | "failed" | "skipped" | "pending" | "slipped" | "frozen" | "not_due"
 export type Kind = "build" | "limit"
 
 export type Schedule = {
@@ -7,6 +7,9 @@ export type Schedule = {
   weekdays: number[] | null
   period_unit: "week" | "month" | null
   period_target: number | null
+  // Streak freezes: one is earned every `freeze_every` days (or weeks or months) done in a row, up to `freeze_max`. 0 = off.
+  freeze_every: number
+  freeze_max: number
 }
 
 export type Priority = 0 | 1 | 2 | 3
@@ -34,8 +37,13 @@ export type DayEntry = {
   period_target: number | null
 }
 
-export type DayLog = { done_count: number; skipped: boolean; note: string | null }
-export const EMPTY_LOG: DayLog = { done_count: 0, skipped: false, note: null }
+export type DayLog = { done_count: number; skipped: boolean; missed: boolean; note: string | null }
+export const EMPTY_LOG: DayLog = { done_count: 0, skipped: false, missed: false, note: null }
+
+export function periodUnitLabel(schedule: Schedule): string {
+  if (schedule.type !== "times_per_period") return "días"
+  return schedule.period_unit === "week" ? "semanas" : "meses"
+}
 
 export const WEEKDAYS = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"]
 export const WEEKDAYS_LONG = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]

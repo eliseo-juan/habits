@@ -23,6 +23,11 @@ def user_today(user: User, now: datetime) -> date:
     return rules.logical_date(now, user.timezone, user.day_cutoff)
 
 
+def user_settled(user: User, now: datetime) -> date:
+    """First day not closed yet: a day only fails `grace_hours` after it ends."""
+    return rules.settled_date(now, user.timezone, user.day_cutoff, user.grace_hours)
+
+
 def get_habit(db: Session, user: User, habit_id: int) -> Habit:
     habit = db.get(Habit, habit_id)
     if habit is None or habit.user_id != user.id:
@@ -51,6 +56,8 @@ def _schedule_row(schedule: ScheduleIn, effective_from: date) -> HabitSchedule:
         weekdays=weekdays_to_mask(schedule.weekdays),
         period_unit=schedule.period_unit,
         period_target=schedule.period_target,
+        freeze_every=schedule.freeze_every,
+        freeze_max=schedule.freeze_max,
     )
 
 
@@ -104,6 +111,15 @@ def set_schedule(db: Session, user: User, habit_id: int, data: ScheduleCreate) -
     habit = get_habit(db, user, habit_id)
     if habit.kind == "limit" and data.times_per_day != 1:
         raise Invalid("limit habits count days, so times_per_day must be 1")
+    if not {"freeze_every", "freeze_max"} & data.model_fields_set:
+        # Changing the frequency keeps the habit's streak freezes unless they are given.
+        in_effect = rules.schedule_on(
+            tuple(_rule_schedule(s) for s in habit.schedules), data.effective_from
+        )
+        if in_effect is not None:
+            data = data.model_copy(
+                update={"freeze_every": in_effect.freeze_every, "freeze_max": in_effect.freeze_max}
+            )
     for existing in list(habit.schedules):
         if existing.effective_from == data.effective_from:
             habit.schedules.remove(existing)
@@ -123,6 +139,8 @@ def schedule_out(row: HabitSchedule) -> ScheduleOut:
         weekdays=mask_to_weekdays(row.weekdays),
         period_unit=row.period_unit,
         period_target=row.period_target,
+        freeze_every=row.freeze_every,
+        freeze_max=row.freeze_max,
     )
 
 
@@ -154,6 +172,8 @@ def _rule_schedule(row: HabitSchedule) -> rules.Schedule:
         weekdays=frozenset(mask_to_weekdays(row.weekdays) or ()),
         period_unit=row.period_unit,  # type: ignore[arg-type]
         period_target=row.period_target,
+        freeze_every=row.freeze_every,
+        freeze_max=row.freeze_max,
     )
 
 
@@ -164,7 +184,10 @@ def timeline(habit: Habit, logs: Iterable[Log]) -> rules.HabitTimeline:
         stats_start_date=habit.stats_start_date,
         schedules=tuple(_rule_schedule(s) for s in habit.schedules),
         logs={
-            log.date: rules.DayLog(done_count=log.done_count, skipped=log.skipped) for log in logs
+            log.date: rules.DayLog(
+                done_count=log.done_count, skipped=log.skipped, missed=log.missed
+            )
+            for log in logs
         },
         kind=habit.kind,  # type: ignore[arg-type]
     )

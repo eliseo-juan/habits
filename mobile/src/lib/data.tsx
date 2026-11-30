@@ -4,9 +4,9 @@ import { api, HttpError } from "@/lib/api"
 import { useToast } from "@/components/toast"
 import { EMPTY_LOG, type DayEntry, type DayLog, type Habit, type Status } from "@/lib/rules"
 
-export type Me = { id: number; email: string; display_name: string; timezone: string; day_cutoff: string }
+export type Me = { id: number; email: string; display_name: string; timezone: string; day_cutoff: string; grace_hours: number }
 type YearOut = { year: number; habits: { habit_id: number; percentage: number | null; months: { month: string; percentage: number | null }[]; days: Record<string, Status> }[] }
-export type HabitStats = { done: number; failed: number; skipped: number; percentage: number | null; current_streak: number; best_streak: number }
+export type HabitStats = { done: number; failed: number; skipped: number; percentage: number | null; current_streak: number; best_streak: number; freezes: number; freeze_max: number; freeze_progress: number }
 export type Reminder = { id: number; time_local: string; weekdays: number[] | null; enabled: boolean }
 
 export const meQuery = queryOptions({ queryKey: ["me"], queryFn: () => api<Me>("/me") })
@@ -58,7 +58,7 @@ export function useLogWriter() {
   const { toast } = useToast()
 
   async function write(habitId: number, day: string, log: DayLog): Promise<boolean> {
-    const empty = !log.done_count && !log.skipped && !log.note
+    const empty = !log.done_count && !log.skipped && !log.missed && !log.note
     try {
       if (empty) {
         await api(`/habits/${habitId}/logs/${day}`, { method: "DELETE" }).catch((error) => {

@@ -10,12 +10,12 @@ Mark a habit from a widget, a notification, a Home Assistant to-do list or just 
 - **Use flexible schedules.** Daily, on given weekdays, or *N* times per week or month, several times a day if you need it, with optional start and end dates.
 - **Mark in one tap, anywhere.** An installable web app, a native mobile app with home screen and lock screen widgets, an actionable "done" button on reminders, Home Assistant to-do lists, and an AWTRIX pixel clock on the wall.
 - **Ask Claude.** SmartHabits is a remote MCP server: ask how your month went, log yesterday's workout, or create a new habit in plain language from claude.ai, Claude Desktop, the Claude mobile apps or Claude Code.
-- **See honest stats.** Streaks, monthly and yearly completion, per-habit history, and a calendar of done, skipped and missed days.
-- **Get reminded.** Native push reminders on your phone with done, skip and snooze buttons, only for habits still pending that day.
+- **See honest stats.** Streaks, monthly and yearly completion, per-habit history, and a calendar of done, excused, missed and frozen days.
+- **Get reminded.** Native push reminders on your phone with done, "I did not do it" and snooze buttons, only for habits still pending that day.
 
 ## What makes it different
 
-- **Stats you can trust.** Missed days are computed, never stored, so nothing drifts. Changing a habit's frequency never rewrites its past. A skipped day (sick, travelling) counts neither for nor against you, and today stays "pending" until it actually ends.
+- **Stats you can trust.** Missed days are computed, never stored, so nothing drifts. Changing a habit's frequency never rewrites its past. An excused day (sick, travelling) counts neither for nor against you, and a day only fails a few hours after it ends (12 by default), so you can still log it late. Streak freezes, earned every N days or weeks done in a row, cover a missed day so a long streak survives it.
 - **Your day, not the server's.** Each account has its own timezone and the hour its day rolls over, so a 1 a.m. run still counts for "today" if you want it to.
 - **Everything stays in sync.** Changes are pushed to Home Assistant through webhooks, the clock and widgets refresh on their own, and the phone keeps working offline from its cache.
 - **Private by design.** No sign-up and no third-party service in the loop. Tokens are scoped (read or write), stored hashed and revocable, and reminder buttons use signed single-use links instead of carrying your credentials. Only the owner can register OAuth clients.

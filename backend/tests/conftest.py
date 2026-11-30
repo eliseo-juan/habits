@@ -69,6 +69,8 @@ class Account:
 
 def make_account(db, email: str, password: str = "secret-password") -> Account:
     user = create_user(db, email, email.split("@")[0], password, "Europe/Madrid", "user", NOW)
+    # Most tests are about plain day rollover; the grace period has its own tests.
+    user.grace_hours = 0
     _, write = create_api_token(db, user, "test-write", "write", NOW)
     _, read = create_api_token(db, user, "awtrix", "read", NOW)
     db.commit()

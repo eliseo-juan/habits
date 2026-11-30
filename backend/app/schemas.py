@@ -26,11 +26,24 @@ class ScheduleIn(BaseModel):
     )
     period_unit: Literal["week", "month"] | None = None
     period_target: int | None = Field(None, ge=1, le=31)
+    freeze_every: int = Field(
+        0,
+        ge=0,
+        le=366,
+        description="Streak freezes: one is earned every this many days (or weeks or months, "
+        "for times_per_period) done in a row. 0 turns freezes off. When omitted on a schedule "
+        "change, the freeze setting in effect is kept",
+    )
+    freeze_max: int = Field(
+        0, ge=0, le=10, description="Most freezes that can be banked; 0 turns freezes off"
+    )
 
     _weekdays = field_validator("weekdays")(_check_weekdays)
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
+        if (self.freeze_every > 0) != (self.freeze_max > 0):
+            raise ValueError("freeze_every and freeze_max must both be set, or both be 0")
         if self.type == "weekdays" and not self.weekdays:
             raise ValueError("type 'weekdays' needs weekdays")
         if self.type != "weekdays" and self.weekdays:
@@ -108,8 +121,20 @@ class HabitOut(BaseModel):
 
 class LogPut(BaseModel):
     done_count: int = Field(0, ge=0, le=100)
-    skipped: bool = False
+    skipped: bool = Field(False, description="Excused day: counts neither for nor against")
+    missed: bool = Field(
+        False,
+        description="'I did not do it': the day fails now, without waiting for the grace period",
+    )
     note: str | None = Field(None, max_length=2000)
+
+    @model_validator(mode="after")
+    def _one_mark(self) -> Self:
+        if self.skipped and self.missed:
+            raise ValueError("a day cannot be both skipped and missed")
+        if self.missed and self.done_count:
+            raise ValueError("a missed day cannot have completions")
+        return self
 
 
 class LogDone(BaseModel):
@@ -123,6 +148,7 @@ class LogOut(BaseModel):
     date: date
     done_count: int
     skipped: bool
+    missed: bool
     note: str | None
     source: str | None
     updated_at: datetime
@@ -201,6 +227,7 @@ class MeOut(BaseModel):
     display_name: str
     timezone: str
     day_cutoff: time
+    grace_hours: int
     role: str
 
 
@@ -208,6 +235,9 @@ class MeUpdate(BaseModel):
     display_name: str | None = Field(None, min_length=1, max_length=120)
     timezone: str | None = None
     day_cutoff: time | None = None
+    grace_hours: int | None = Field(
+        None, ge=0, le=48, description="Hours after a day ends before it can fail"
+    )
 
     @field_validator("timezone")
     @classmethod
@@ -280,6 +310,9 @@ class HabitStatsOut(BaseModel):
     percentage: float | None
     current_streak: int
     best_streak: int
+    freezes: int = Field(description="Streak freezes banked now")
+    freeze_max: int
+    freeze_progress: int = Field(description="Units done in a row towards the next freeze")
 
 
 class AwtrixHabit(BaseModel):

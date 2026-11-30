@@ -11,6 +11,8 @@ export const colors = {
   destructive: "#f87171",
   rose: "#fda4af",
   roseRing: "rgba(244,63,94,0.4)",
+  sky: "#7dd3fc",
+  skyRing: "rgba(56,189,248,0.4)",
   amber: "#fcd34d",
   amberRing: "rgba(251,191,36,0.4)",
   orange: "#fdba74",

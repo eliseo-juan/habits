@@ -12,6 +12,7 @@ const DOT: Record<string, string> = {
   skipped: "bg-white/10 text-muted-foreground",
   pending: "bg-white/10 ring-1 ring-white/20",
   slipped: "text-amber-300 ring-1 ring-amber-400/40",
+  frozen: "text-sky-300 ring-1 ring-sky-400/40",
   not_due: "bg-transparent text-muted-foreground/60",
 }
 

@@ -10,7 +10,7 @@ import { useDay, useLog, useLogWriter, useSession, useStatuses } from "@/lib/dat
 import { colorOf, dayTitle, EMPTY_LOG, scheduleLabel, type DayEntry, type DayLog } from "@/lib/rules"
 import { colors, radius } from "@/theme"
 
-// The day sheet of a habit: mark it done, skipped or empty, change the count and write a note. Shown as a form
+// The day sheet of a habit: mark it done, missed, excused or empty, change the count and write a note. Shown as a form
 // sheet in the app (app/log/[habitId].tsx) and on its own over the home screen when a widget row is tapped
 // (src/widget-sheet). `onClose` runs after a status button saves.
 export function DaySheet({ habitId, day: dayParam, onClose }: { habitId: string; day?: string; onClose: () => void }) {
@@ -37,7 +37,7 @@ function Sheet({ habit, entry, day, onClose }: { habit: NonNullable<ReturnType<t
   const [writingNote, setWritingNote] = useState(false)
   const target = entry.times_per_day
   const isFuture = day > today
-  const status = log.skipped ? "skipped" : habit.kind === "build" && log.done_count >= target ? "done" : entry.status
+  const status = log.skipped ? "skipped" : log.missed ? "failed" : habit.kind === "build" && log.done_count >= target ? "done" : entry.status
   const current = { ...log, note: note === null ? log.note : note || null }
   const unsavedNote = useRef<string | null>(null)
 
@@ -45,7 +45,7 @@ function Sheet({ habit, entry, day, onClose }: { habit: NonNullable<ReturnType<t
     unsavedNote.current = null
     return writer.write(habit.id, day, next)
   }
-  const save = (patch: Partial<DayLog>) => write({ ...current, skipped: false, ...patch })
+  const save = (patch: Partial<DayLog>) => write({ ...current, skipped: false, missed: false, ...patch })
   const close = (saved: Promise<boolean>) =>
     saved.then((ok) => {
       if (ok) {
@@ -96,8 +96,9 @@ function Sheet({ habit, entry, day, onClose }: { habit: NonNullable<ReturnType<t
 
       <View style={[styles.segments, isFuture && { opacity: 0.45 }]}>
         <Segment icon="checkmark" label={habit.kind === "limit" ? "Lo hice" : "Hecho"} active={log.done_count >= target} primary disabled={isFuture} onPress={() => close(save({ done_count: target }))} />
-        <Segment icon="play-skip-forward" label="Saltado" active={log.skipped} disabled={isFuture} onPress={() => close(save({ done_count: 0, skipped: true }))} />
-        <Segment icon="remove-circle-outline" label="Vacío" active={!log.skipped && log.done_count === 0} disabled={isFuture} onPress={() => close(write({ ...EMPTY_LOG, note: current.note }))} />
+        {habit.kind === "build" && <Segment icon="close-circle-outline" label="No lo hice" active={log.missed} disabled={isFuture} onPress={() => close(save({ done_count: 0, missed: true }))} />}
+        <Segment icon="play-skip-forward" label="Excusado" active={log.skipped} disabled={isFuture} onPress={() => close(save({ done_count: 0, skipped: true }))} />
+        <Segment icon="remove-circle-outline" label="Vacío" active={!log.skipped && !log.missed && log.done_count === 0} disabled={isFuture} onPress={() => close(write({ ...EMPTY_LOG, note: current.note }))} />
       </View>
 
       {writingNote || current.note ? (

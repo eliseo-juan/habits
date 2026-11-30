@@ -26,7 +26,7 @@ Expo Go is enough for the screens. Widgets and push notifications need a develop
 ```
 app/                     routes (expo-router)
   (tabs)/                Today, Habits, Progress, Settings
-  log/[habitId].tsx      day sheet: counter, skip, clear, note
+  log/[habitId].tsx      day sheet: counter, missed, excused, clear, note
   habit/[id].tsx         habit detail: stats, monthly calendar, 6-month map
   habit-form.tsx         create and edit: schedule, dates, reminders, archive
   tokens.tsx             list, create and revoke API tokens
@@ -50,7 +50,7 @@ The query cache is persisted to AsyncStorage for 24 hours, so the app opens at o
 
 ### Reminders
 
-Reminders are edited in the habit form and stored on the server, which delivers them as native push notifications (FCM on Android, APNs on iOS, relayed by Expo's push service) and skips a habit that is already done that day. Settings → "Notificaciones" registers this phone's push token with the server (`PUT /push-devices`); tapping a notification opens that habit's day sheet. On Android the notification has no body and three buttons, "Hecho", "Ignorar" (skips the day) and "Posponer" (reminds again in an hour), which call signed, single-use links even with the app closed; iOS only offers the tap. The notification title starts with the habit's emoji, and its small status-bar icon is `assets/notification-icon.png` (white on transparent, as Android requires). The app schedules no local notifications.
+Reminders are edited in the habit form and stored on the server, which delivers them as native push notifications (FCM on Android, APNs on iOS, relayed by Expo's push service) and skips a habit that is already done that day. Settings → "Notificaciones" registers this phone's push token with the server (`PUT /push-devices`); tapping a notification opens that habit's day sheet. On Android the notification has no body and three buttons, "Hecho", "No lo hice" (marks the day as missed) and "Posponer" (reminds again in an hour), which call signed, single-use links even with the app closed; iOS only offers the tap. The notification title starts with the habit's emoji, and its small status-bar icon is `assets/notification-icon.png` (white on transparent, as Android requires). The app schedules no local notifications.
 
 Pushes need credentials in the build, a one-time setup:
 

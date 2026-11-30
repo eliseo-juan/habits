@@ -11,6 +11,7 @@ from sqlalchemy import (
     Time,
     UniqueConstraint,
 )
+from sqlalchemy import false as sa_false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base, UTCDateTime
@@ -25,6 +26,7 @@ class User(Base):
     password_hash: Mapped[str | None] = mapped_column(String(255))
     timezone: Mapped[str] = mapped_column(String(64))
     day_cutoff: Mapped[time] = mapped_column(Time, default=time(0, 0))
+    grace_hours: Mapped[int] = mapped_column(Integer, default=12, server_default="12")
     role: Mapped[str] = mapped_column(String(16), default="user")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime)
     disabled: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -64,6 +66,8 @@ class HabitSchedule(Base):
     weekdays: Mapped[int | None] = mapped_column(Integer)
     period_unit: Mapped[str | None] = mapped_column(String(8))
     period_target: Mapped[int | None] = mapped_column(Integer)
+    freeze_every: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    freeze_max: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
 class Log(Base):
@@ -73,6 +77,7 @@ class Log(Base):
     date: Mapped[date] = mapped_column(Date, primary_key=True)
     done_count: Mapped[int] = mapped_column(Integer, default=0)
     skipped: Mapped[bool] = mapped_column(Boolean, default=False)
+    missed: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
     note: Mapped[str | None] = mapped_column(Text)
     source: Mapped[str | None] = mapped_column(String(64))
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime)

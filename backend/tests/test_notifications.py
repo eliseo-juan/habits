@@ -131,12 +131,20 @@ def _sent_path(outbox, url_field):
     return getattr(outbox.sent[0][1], url_field).removeprefix("https://habits.test")
 
 
-def test_skip_link_skips_the_day_and_shares_the_single_use(client, alice, reminder):
+def test_miss_link_fails_the_day_and_shares_the_single_use(client, alice, reminder):
     outbox = Outbox()
     run(at(7, 30), outbox)
     assert outbox.sent[0][1].message == ""
-    assert client.post(_sent_path(outbox, "skip_url")).status_code == 204
+    assert client.post(_sent_path(outbox, "miss_url")).status_code == 204
     assert client.post(_sent_path(outbox, "done_url")).status_code == 404
+    assert client.get("/today", headers=alice.auth()).json()["items"][0]["status"] == "failed"
+
+
+def test_skip_link_still_excuses_the_day(client, alice, reminder):
+    outbox = Outbox()
+    run(at(7, 30), outbox)
+    path = _sent_path(outbox, "miss_url").removesuffix("/miss") + "/skip"
+    assert client.post(path).status_code == 204
     assert client.get("/today", headers=alice.auth()).json()["items"][0]["status"] == "skipped"
 
 

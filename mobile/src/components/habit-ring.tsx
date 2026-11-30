@@ -29,7 +29,7 @@ export function HabitRing({ status, count, target, color, size = 44 }: Props) {
     fillOpacity: filled.value,
   }))
 
-  const track = status === "failed" ? "rgba(244,63,94,0.4)" : status === "slipped" ? "rgba(251,191,36,0.5)" : colors.white20
+  const track = status === "failed" ? "rgba(244,63,94,0.4)" : status === "frozen" ? colors.skyRing : status === "slipped" ? "rgba(251,191,36,0.5)" : colors.white20
   const iconSize = size > 60 ? 28 : 20
 
   return (
@@ -52,6 +52,8 @@ export function HabitRing({ status, count, target, color, size = 44 }: Props) {
         <Ionicons name="checkmark" size={iconSize} color="#fff" />
       ) : status === "skipped" ? (
         <Ionicons name="remove" size={16} color={colors.mutedForeground} />
+      ) : status === "frozen" ? (
+        <Ionicons name="snow" size={16} color={colors.sky} />
       ) : status === "failed" ? (
         <Ionicons name="close" size={16} color="#fb7185" />
       ) : status === "slipped" ? (

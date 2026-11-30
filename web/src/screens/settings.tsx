@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { BellRing, Clock, Globe, KeyRound, LogOut } from "lucide-react"
+import { BellRing, Clock, Globe, Hourglass, KeyRound, LogOut } from "lucide-react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Button } from "@/components/ui/button"
 import { Switch } from "@/components/ui/switch"
@@ -41,6 +41,7 @@ export function SettingsScreen() {
       <section className="divide-y divide-white/10 rounded-3xl border border-white/10 bg-card">
         <Row icon={<Globe />} label="Zona horaria" value={me.timezone} />
         <Row icon={<Clock />} label="El día termina a las" value={me.day_cutoff.slice(0, 5)} />
+        <Row icon={<Hourglass />} label="Margen para marcar un día" value={`${me.grace_hours} h`} />
         <Row icon={<KeyRound />} label="Tokens de acceso" value={tokens ? `${tokens.length} ${tokens.length === 1 ? "activo" : "activos"}` : "–"} onClick={() => setOpen(true)} />
       </section>
 

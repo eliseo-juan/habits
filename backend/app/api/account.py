@@ -31,6 +31,7 @@ def _me(user: User) -> MeOut:
         display_name=user.display_name,
         timezone=user.timezone,
         day_cutoff=user.day_cutoff,
+        grace_hours=user.grace_hours,
         role=user.role,
     )
 

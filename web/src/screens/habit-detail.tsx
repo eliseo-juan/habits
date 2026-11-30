@@ -1,12 +1,12 @@
 import { useState } from "react"
-import { ArrowLeft, Bell, Pencil, ChevronLeft, ChevronRight, Flame, Trophy } from "lucide-react"
+import { ArrowLeft, Bell, Pencil, ChevronLeft, ChevronRight, Flame, Snowflake, Trophy } from "lucide-react"
 import { motion } from "motion/react"
 import { HabitIcon } from "@/components/habit-row"
 import { HabitForm } from "@/components/habit-form"
 import { Button } from "@/components/ui/button"
 import { useHabitStats, useLogWriter, useReminders, useSession, useStatuses, useYear } from "@/lib/data"
 import { goBack, navigate, switchTab } from "@/lib/router"
-import { addDays, colorOf, iso, percent, MONTHS, scheduleLabel, streakLabel, shiftMonth, weekday, WEEKDAYS, type Habit, type Status } from "@/lib/rules"
+import { addDays, colorOf, iso, percent, MONTHS, scheduleLabel, streakLabel, shiftMonth, weekday, WEEKDAYS, periodUnitLabel, type Habit, type Status } from "@/lib/rules"
 import { cn } from "@/lib/utils"
 
 const CELL: Record<Status, string> = {
@@ -15,6 +15,7 @@ const CELL: Record<Status, string> = {
   skipped: "bg-white/10 text-muted-foreground line-through",
   pending: "ring-1 ring-primary/60",
   slipped: "text-amber-300 ring-1 ring-amber-400/40",
+  frozen: "text-sky-300 ring-1 ring-sky-400/40",
   not_due: "text-muted-foreground/60",
 }
 
@@ -45,9 +46,9 @@ export function HabitDetail({ habit, editing }: { habit: Habit; editing: boolean
     if (!tracked(day)) return
     const log = await writer.read(habit.id, day)
     const target = habit.schedule.times_per_day
-    if (log.skipped) await writer.write(habit.id, day, { ...log, done_count: 0, skipped: false })
-    else if (log.done_count >= target) await writer.write(habit.id, day, { ...log, done_count: 0, skipped: true })
-    else await writer.write(habit.id, day, { ...log, done_count: target, skipped: false })
+    if (log.skipped) await writer.write(habit.id, day, { ...log, done_count: 0, skipped: false, missed: false })
+    else if (log.done_count >= target) await writer.write(habit.id, day, { ...log, done_count: 0, skipped: true, missed: false })
+    else await writer.write(habit.id, day, { ...log, done_count: target, skipped: false, missed: false })
   }
 
   const yearStart = addDays(today, -7 * 26 - weekday(today))
@@ -82,6 +83,15 @@ export function HabitDetail({ habit, editing }: { habit: Habit; editing: boolean
         <StatCard icon={<Trophy className="size-4 text-amber-300" />} label="Mejor racha" value={overall ? streakLabel(habit.schedule, overall.best_streak) : "–"} />
         <StatCard label="Cumplimiento" value={overall?.percentage == null ? "Sin datos" : `${percent(overall.percentage)}%`} accent={color} percentage={overall?.percentage ?? 0} />
         <StatCard label={habit.kind === "limit" ? "Cumplidos · fallados" : "Hechos · fallados"} value={overall ? `${overall.done} · ${overall.failed}` : "–"} />
+        {overall && overall.freeze_max > 0 && (
+          <div className="col-span-2">
+            <StatCard
+              icon={<Snowflake className="size-4 text-sky-300" />}
+              label={`Comodines · próximo en ${habit.schedule.freeze_every - overall.freeze_progress} ${periodUnitLabel(habit.schedule)}`}
+              value={`${overall.freezes} de ${overall.freeze_max}`}
+            />
+          </div>
+        )}
       </div>
 
       <section className="rounded-3xl border border-white/10 bg-card p-4">

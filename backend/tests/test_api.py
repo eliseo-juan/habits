@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 DAILY = {"type": "daily"}
 
 
@@ -26,6 +28,8 @@ def test_create_and_read_habit(client, alice):
         "weekdays": [0, 2, 4],
         "period_unit": None,
         "period_target": None,
+        "freeze_every": 0,
+        "freeze_max": 0,
         "effective_from": "2026-11-01",
     }
     assert (
@@ -432,3 +436,100 @@ def test_priority_out_of_range_is_422(client, alice):
     assert response.status_code == 422
     response = client.patch(f"/habits/{habit['id']}", json={"priority": None}, headers=alice.auth())
     assert response.status_code == 422
+
+
+def _statuses(client, account, month="2026-11"):
+    habits = client.get(f"/stats/month?month={month}", headers=account.auth()).json()["habits"]
+    return habits[0]["days"]
+
+
+def test_missed_day_fails_at_once_and_done_clears_it(client, alice):
+    habit = create_habit(client, alice, start_date="2026-11-09")
+    path = f"/habits/{habit['id']}/logs/2026-11-09"
+    assert client.get("/today", headers=alice.auth()).json()["items"][0]["status"] == "pending"
+
+    put = client.put(path, json={"missed": True}, headers=alice.auth())
+    assert put.json()["missed"] is True
+    assert client.get("/today", headers=alice.auth()).json()["items"][0]["status"] == "failed"
+
+    done = client.post(f"{path}/done", headers=alice.auth()).json()
+    assert (done["done_count"], done["missed"]) == (1, False)
+
+
+def test_a_log_cannot_be_both_missed_and_skipped_or_done(client, alice):
+    habit = create_habit(client, alice)
+    path = f"/habits/{habit['id']}/logs/2026-11-09"
+    for body in ({"missed": True, "skipped": True}, {"missed": True, "done_count": 1}):
+        assert client.put(path, json=body, headers=alice.auth()).status_code == 422
+    future = f"/habits/{habit['id']}/logs/2026-11-20"
+    assert client.put(future, json={"missed": True}, headers=alice.auth()).status_code == 422
+
+
+def test_yesterday_stays_open_during_the_grace_period(client, clock, alice):
+    habit = create_habit(client, alice, start_date="2026-11-01")
+    for day in range(1, 8):
+        client.post(f"/habits/{habit['id']}/logs/2026-11-0{day}/done", headers=alice.auth())
+    assert (
+        client.patch("/me", json={"grace_hours": 12}, headers=alice.auth()).json()["grace_hours"]
+        == 12
+    )
+
+    # 11:00 local on the 9th: the 8th ended 11 hours ago, so it is still open.
+    stats = client.get(f"/habits/{habit['id']}/stats", headers=alice.auth()).json()
+    assert (stats["current_streak"], stats["failed"]) == (7, 0)
+    assert _statuses(client, alice)["2026-11-08"] == "pending"
+
+    # Past noon the day closes and, still empty, breaks the streak.
+    clock.now = datetime(2026, 11, 9, 12, 30, tzinfo=UTC)
+    stats = client.get(f"/habits/{habit['id']}/stats", headers=alice.auth()).json()
+    assert (stats["current_streak"], stats["failed"]) == (0, 1)
+    assert _statuses(client, alice)["2026-11-08"] == "failed"
+
+
+def test_missing_a_day_inside_the_grace_period_can_still_be_filled(client, alice):
+    habit = create_habit(client, alice, start_date="2026-11-01")
+    client.patch("/me", json={"grace_hours": 12}, headers=alice.auth())
+    client.post(f"/habits/{habit['id']}/logs/2026-11-08/done", headers=alice.auth())
+    assert _statuses(client, alice)["2026-11-08"] == "done"
+
+
+def test_streak_freezes_protect_the_streak_and_show_in_the_stats(client, alice):
+    habit = create_habit(
+        client,
+        alice,
+        start_date="2026-11-01",
+        schedule={**DAILY, "freeze_every": 3, "freeze_max": 2},
+    )
+    assert habit["schedule"]["freeze_every"] == 3
+    for day in (1, 2, 3, 5, 6, 7, 8):  # the 4th is empty
+        client.post(f"/habits/{habit['id']}/logs/2026-11-0{day}/done", headers=alice.auth())
+
+    stats = client.get(f"/habits/{habit['id']}/stats", headers=alice.auth()).json()
+    assert (stats["current_streak"], stats["best_streak"]) == (7, 7)
+    assert (stats["freezes"], stats["freeze_max"], stats["freeze_progress"]) == (1, 2, 1)
+    assert stats["failed"] == 1
+    assert _statuses(client, alice)["2026-11-04"] == "frozen"
+
+
+def test_changing_the_frequency_keeps_the_freezes_unless_given(client, alice):
+    habit = create_habit(
+        client,
+        alice,
+        start_date="2026-11-01",
+        schedule={**DAILY, "freeze_every": 7, "freeze_max": 3},
+    )
+    url = f"/habits/{habit['id']}/schedules"
+    weekdays = {"type": "weekdays", "weekdays": [0, 1], "effective_from": "2026-11-05"}
+    kept = client.post(url, json=weekdays, headers=alice.auth()).json()["schedules"]
+    assert (kept[-1]["freeze_every"], kept[-1]["freeze_max"]) == (7, 3)
+
+    off = client.post(
+        url, json=weekdays | {"freeze_every": 0, "freeze_max": 0}, headers=alice.auth()
+    ).json()["schedules"]
+    assert (off[-1]["freeze_every"], off[-1]["freeze_max"]) == (0, 0)
+    assert (off[0]["freeze_every"], off[0]["freeze_max"]) == (7, 3)
+
+
+def test_freeze_settings_must_be_given_together(client, alice):
+    body = {"name": "Walk", "schedule": {**DAILY, "freeze_every": 7}}
+    assert client.post("/habits", json=body, headers=alice.auth()).status_code == 422
