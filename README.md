@@ -8,7 +8,7 @@ Mark a habit from a widget, a notification, a Home Assistant to-do list or just 
 
 - **Track habits you want to build and habits you want to cut.** "Read every day" and "no more than two takeaways a week" are both first-class: limit habits count slips against an allowance instead of pretending you missed a goal.
 - **Use flexible schedules.** Daily, on given weekdays, or *N* times per week or month, several times a day if you need it, with optional start and end dates.
-- **Mark in one tap, anywhere.** An installable web app, a native mobile app with home screen and lock screen widgets, an actionable "done" button on reminders, Home Assistant to-do lists, and an AWTRIX pixel clock on the wall.
+- **Mark in one tap, anywhere.** A native mobile app with home screen and lock screen widgets, an actionable "done" button on reminders, Home Assistant to-do lists, and an AWTRIX pixel clock on the wall.
 - **Ask Claude.** SmartHabits is a remote MCP server: ask how your month went, log yesterday's workout, or create a new habit in plain language from claude.ai, Claude Desktop, the Claude mobile apps or Claude Code.
 - **See honest stats.** Streaks, monthly and yearly completion, per-habit history, and a calendar of done, excused, missed and frozen days.
 - **Get reminded.** Native push reminders on your phone with done, "I did not do it" and snooze buttons, only for habits still pending that day.
@@ -37,8 +37,7 @@ Open http://localhost:8000 and sign in. For a real deployment behind HTTPS, see 
 
 | Piece | What it is | Docs |
 |---|---|---|
-| `backend/` | FastAPI server: REST API, MCP server, reminders, webhooks; serves the web app | [backend/README.md](backend/README.md) |
-| `web/` | Installable web app (PWA) | [web/README.md](web/README.md) |
+| `backend/` | FastAPI server: REST API, MCP server, reminders, webhooks | [backend/README.md](backend/README.md) |
 | `mobile/` | Android and iOS app with widgets and offline cache (Expo) | [mobile/README.md](mobile/README.md) |
 | `custom_components/habits/` | Home Assistant integration, installable through HACS | [custom_components/habits/README.md](custom_components/habits/README.md) |
 | `awtrix/` | Script for the AWTRIX NG pixel clock | [awtrix/README.md](awtrix/README.md) |

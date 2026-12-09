@@ -27,7 +27,6 @@ jobs:
       pull-requests: read
     outputs:
       backend: ${{ steps.filter.outcome == 'skipped' || steps.filter.outputs.ci == 'true' || steps.filter.outputs.backend == 'true' }}
-      web: ${{ steps.filter.outcome == 'skipped' || steps.filter.outputs.ci == 'true' || steps.filter.outputs.web == 'true' }}
       mobile: ${{ steps.filter.outcome == 'skipped' || steps.filter.outputs.ci == 'true' || steps.filter.outputs.mobile == 'true' }}
       home-assistant: ${{ steps.filter.outcome == 'skipped' || steps.filter.outputs.ci == 'true' || steps.filter.outputs.home-assistant == 'true' }}
       image: ${{ steps.filter.outcome == 'skipped' || steps.filter.outputs.ci == 'true' || steps.filter.outputs.image == 'true' }}
@@ -44,9 +43,6 @@ jobs:
               - 'backend/**'
               - 'ruff.toml'
               - '.github/workflows/backend.yml'
-            web:
-              - 'web/**'
-              - '.github/workflows/web.yml'
             mobile:
               - 'mobile/**'
               - '.github/workflows/mobile.yml'
@@ -58,7 +54,6 @@ jobs:
               - '.github/workflows/home-assistant.yml'
             image:
               - 'backend/**'
-              - 'web/**'
               - 'Dockerfile'
               - '.dockerignore'
               - '.github/workflows/docker.yml'
@@ -68,12 +63,6 @@ jobs:
     needs: changes
     if: needs.changes.outputs.backend == 'true'
     uses: ./.github/workflows/backend.yml
-
-  web:
-    name: 🌐 Web
-    needs: changes
-    if: needs.changes.outputs.web == 'true'
-    uses: ./.github/workflows/web.yml
 
   mobile:
     name: 📱 Mobile
@@ -97,7 +86,7 @@ jobs:
   ci-ok:
     name: CI ok
     if: always()
-    needs: [changes, backend, web, mobile, home-assistant, image]
+    needs: [changes, backend, mobile, home-assistant, image]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

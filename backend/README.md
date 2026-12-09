@@ -2,11 +2,10 @@
 
 The FastAPI server behind every SmartHabits client. It owns the data and the rules, and serves:
 
-- the REST API (OpenAPI docs at `/docs`) used by the web app, the mobile app and Home Assistant;
+- the REST API (OpenAPI docs at `/docs`) used by the mobile app and Home Assistant;
 - a remote MCP server at `/mcp` for Claude;
 - reminder delivery through native push (Expo push service), and webhooks that tell subscribers something changed;
 - `GET /awtrix/today`, a compact summary for the AWTRIX clock;
-- the built web app at `/`, when `HABITS_WEB_DIR` points at it.
 
 Python 3.14, FastAPI, SQLAlchemy and Alembic on SQLite (kept portable to Postgres).
 
@@ -24,7 +23,7 @@ export HABITS_SECRET_KEY=dev-secret HABITS_COOKIE_SECURE=false
 .venv/bin/uvicorn app.main:app --reload
 ```
 
-The API is at http://localhost:8000 and the database at `./data/habits.db`. To use the web app against it, run `npm run dev` in [`web/`](../web/README.md).
+The API is at http://localhost:8000 and the database at `./data/habits.db`.
 
 Checks (CI runs the same, see the root `AGENTS.md`):
 
@@ -70,7 +69,7 @@ There is no sign-up: accounts are created with the CLI. Every client authenticat
 
 | Client | How | Can |
 |---|---|---|
-| Web app | `POST /auth/login` (email, password) → host-only session cookie | Everything, including managing tokens |
+| Browser (back office) | `POST /auth/login` (email, password) → host-only session cookie | Everything, including managing tokens |
 | Mobile app | `POST /auth/token` (email, password, `device_name`) → device token | Everything, including managing tokens; `POST /auth/logout` revokes it |
 | Integrations, scripts | `habits create-token` or `/tokens` → API token, `read` or `write` | Read, or read and write; cannot mint tokens |
 
@@ -126,7 +125,7 @@ Android devices report their platform when they register and get the reminder as
 
 ### Back office
 
-`/admin` is a read-only back office ([SQLAdmin](https://github.com/aminalaee/sqladmin)) for accounts created with `--admin`. It signs in with the same email and password as the web app and lists users, habits, schedules, logs, reminders, sent reminders, channels, webhooks and API tokens, with search, sorting and CSV/JSON export. Password and token hashes and push tokens are never shown. Nothing can be edited there, so domain rules stay with the app.
+`/admin` is a read-only back office ([SQLAdmin](https://github.com/aminalaee/sqladmin)) for accounts created with `--admin`. It signs in with the same email and password as the app and lists users, habits, schedules, logs, reminders, sent reminders, channels, webhooks and API tokens, with search, sorting and CSV/JSON export. Password and token hashes and push tokens are never shown. Nothing can be edited there, so domain rules stay with the app.
 
 Two actions help check delivery:
 
@@ -154,12 +153,11 @@ Each shows, per channel, whether it was sent or the error the push service retur
 | `HABITS_BACKUP_DIR` | `./data/backups` (`/data/backups` in the image) | Daily SQLite copy, 14 kept. |
 | `HABITS_SCHEDULER_ENABLED` | `true` | Reminders and backups loop. Run a single replica. |
 | `HABITS_COOKIE_SECURE` | `true` | Set `false` only for plain-HTTP local dev. |
-| `HABITS_WEB_DIR` | unset (`/app/web` in the image) | Built web app served at `/`. API routes take precedence. |
 | `HABITS_FORWARDED_ALLOW_IPS` | `*` | Proxies trusted for `X-Forwarded-*` (image only). |
 
 ## Deploy
 
-Every push to `main` that changes the image (`backend/`, `web/`, `Dockerfile`) publishes `ghcr.io/eliseo-juan/habits:latest` plus a `sha-…` tag (and `X.Y.Z` for `v*` tags). The image bundles the server and the built web app. The root `docker-compose.yml` runs it with the database in `./data`:
+Every push to `main` that changes the image (`backend/`, `Dockerfile`) publishes `ghcr.io/eliseo-juan/habits:latest` plus a `sha-…` tag (and `X.Y.Z` for `v*` tags). The root `docker-compose.yml` runs it with the database in `./data`:
 
 ```sh
 export HABITS_SECRET_KEY="$(openssl rand -hex 32)" HABITS_PUBLIC_URL=https://habits.example.com
@@ -170,7 +168,7 @@ Migrations run on every start. Put it behind a reverse proxy that terminates HTT
 
 ### Exposing it
 
-The web app and the REST API can stay on a private network. Only claude.ai (OAuth and MCP) and the reminders' "done" button need to reach the server from the internet, so a public hostname should let only those paths through. With Caddy:
+The REST API can stay on a private network. Only claude.ai (OAuth and MCP) and the reminders' "done" button need to reach the server from the internet, so a public hostname should let only those paths through. With Caddy:
 
 ```caddyfile
 habits.example.com {
@@ -182,6 +180,6 @@ habits.example.com {
 }
 ```
 
-`HABITS_PUBLIC_URL` must be that public address: it is the OAuth issuer and the base of the reminder links. The web app works on any hostname that reaches the container, since its session cookie is host-only. The back office at `/admin` stays off that list: reach it on the private network.
+`HABITS_PUBLIC_URL` must be that public address: it is the OAuth issuer and the base of the reminder links. The back office at `/admin` stays off that list: reach it on the private network.
 
 The login page is public, so the account needs a strong password. An access proxy with its own login (Cloudflare Access and similar) can't sit in front of `/mcp`: claude.ai can't pass it.
