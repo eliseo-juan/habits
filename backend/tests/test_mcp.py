@@ -35,8 +35,6 @@ def test_mcp_habit_flow(client, alice):
     assert habit["schedule"] == {
         "type": "daily",
         "times_per_day": 1,
-        "freeze_every": 0,
-        "freeze_max": 0,
         "effective_from": "2026-11-01",
     }
 
@@ -154,27 +152,16 @@ def test_mcp_miss_fails_the_day_and_skip_excuses_it(client, alice):
     assert days[7:9] == "s-"
 
 
-def test_mcp_freezes_show_as_f_and_can_be_set_on_a_schedule_change(client, alice):
-    habit = call(
-        client,
-        alice,
-        "create_habit",
-        name="Stretch",
-        start_date="2026-11-01",
-        freeze_every=3,
-        freeze_max=2,
-    )
+def test_mcp_freezes_show_as_f_and_can_be_turned_on_for_the_whole_history(client, alice):
+    habit = call(client, alice, "create_habit", name="Stretch", start_date="2026-11-01")
     for day in (1, 2, 3, 5):
         call(client, alice, "mark_done", habit_id=habit["id"], day=f"2026-11-0{day}")
     days = call(client, alice, "month_stats", month="2026-11")["habits"][0]["days"]
-    assert days[:5] == "xxxfx"
+    assert days[:5] == "xxx-x"
 
-    changed = call(
-        client,
-        alice,
-        "change_schedule",
-        habit_id=habit["id"],
-        effective_from="2026-11-06",
-        schedule_type="daily",
+    updated = call(
+        client, alice, "update_habit", habit_id=habit["id"], freeze_every=3, freeze_max=2
     )
-    assert (changed["schedule"]["freeze_every"], changed["schedule"]["freeze_max"]) == (3, 2)
+    assert (updated["freeze_every"], updated["freeze_max"]) == (3, 2)
+    days = call(client, alice, "month_stats", month="2026-11")["habits"][0]["days"]
+    assert days[:5] == "xxxfx"

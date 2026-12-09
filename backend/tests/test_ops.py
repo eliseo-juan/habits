@@ -6,7 +6,7 @@ from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
 from fastapi.testclient import TestClient
-from sqlalchemy import inspect
+from sqlalchemy import inspect, text
 
 from app import cli
 from app.backup import KEEP, backup_sqlite
@@ -23,6 +23,52 @@ def test_migrations_build_the_models_schema(tmp_path, monkeypatch):
     with engine.connect() as connection:
         assert compare_metadata(MigrationContext.configure(connection), Base.metadata) == []
     assert "alembic_version" in inspect(engine).get_table_names()
+
+
+def test_freeze_settings_move_to_the_habit_and_back(tmp_path, monkeypatch):
+    monkeypatch.setenv("HABITS_DATABASE_URL", f"sqlite:///{tmp_path / 'm.db'}")
+    get_settings.cache_clear()
+    config = Config("alembic.ini")
+    command.upgrade(config, "0008")
+    engine = make_engine(get_settings().database_url)
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "INSERT INTO users(id, email, display_name, timezone, day_cutoff, grace_hours, "
+                "role, created_at, disabled) VALUES (1, 'a@example.com', 'A', 'UTC', '00:00:00', "
+                "12, 'user', '2026-10-01 00:00:00', 0)"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO habits(id, user_id, name, kind, priority, start_date, archived, "
+                "sort_order, created_at) VALUES (4, 1, 'A', 'build', 0, '2026-10-01', 0, 0, "
+                "'2026-10-01 00:00:00'), (5, 1, 'B', 'build', 0, '2026-10-01', 0, 0, "
+                "'2026-10-01 00:00:00')"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO habit_schedules(habit_id, effective_from, schedule_type, "
+                "times_per_day, freeze_every, freeze_max) VALUES "
+                "(4, '2026-10-01', 'daily', 1, 0, 0), (4, '2026-11-30', 'daily', 1, 7, 3), "
+                "(5, '2026-10-01', 'daily', 1, 0, 0)"
+            )
+        )
+
+    # The setting of the latest schedule version now covers the habit's whole history.
+    command.upgrade(config, "head")
+    with engine.connect() as conn:
+        rows = conn.execute(text("SELECT id, freeze_every, freeze_max FROM habits ORDER BY id"))
+        assert rows.all() == [(4, 7, 3), (5, 0, 0)]
+
+    command.downgrade(config, "0008")
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text("SELECT habit_id, freeze_every, freeze_max FROM habit_schedules ORDER BY id")
+        )
+        assert rows.all() == [(4, 7, 3), (4, 7, 3), (5, 0, 0)]
+    get_settings.cache_clear()
 
 
 def test_backup_keeps_one_copy_per_day_and_the_newest(tmp_path, db_url, alice):
