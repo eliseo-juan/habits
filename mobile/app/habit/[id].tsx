@@ -110,7 +110,7 @@ function Detail({ habit }: { habit: Habit }) {
         {overall && overall.freeze_max > 0 && (
           <StatCard
             icon={<Ionicons name="snow" size={16} color={colors.sky} />}
-            label={`Comodines · próximo en ${habit.schedule.freeze_every - overall.freeze_progress} ${periodUnitLabel(habit.schedule)}`}
+            label={`Comodines · próximo en ${habit.freeze_every - overall.freeze_progress} ${periodUnitLabel(habit.schedule)}`}
             value={`${overall.freezes} de ${overall.freeze_max}`}
           />
         )}

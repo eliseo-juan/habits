@@ -18,6 +18,14 @@ def _check_weekdays(days: Weekdays) -> Weekdays:
     return sorted(set(days))
 
 
+FREEZE_EVERY = (
+    "Streak freezes: one is earned every this many days (or weeks or months, for "
+    "times_per_period) done in a row. A setting of the habit that covers its whole history. "
+    "0 turns freezes off"
+)
+FREEZE_MAX = "Most freezes that can be banked; 0 turns freezes off"
+
+
 class ScheduleIn(BaseModel):
     type: Literal["daily", "weekdays", "times_per_period"]
     times_per_day: int = Field(1, ge=1, le=50)
@@ -26,24 +34,11 @@ class ScheduleIn(BaseModel):
     )
     period_unit: Literal["week", "month"] | None = None
     period_target: int | None = Field(None, ge=1, le=31)
-    freeze_every: int = Field(
-        0,
-        ge=0,
-        le=366,
-        description="Streak freezes: one is earned every this many days (or weeks or months, "
-        "for times_per_period) done in a row. 0 turns freezes off. When omitted on a schedule "
-        "change, the freeze setting in effect is kept",
-    )
-    freeze_max: int = Field(
-        0, ge=0, le=10, description="Most freezes that can be banked; 0 turns freezes off"
-    )
 
     _weekdays = field_validator("weekdays")(_check_weekdays)
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
-        if (self.freeze_every > 0) != (self.freeze_max > 0):
-            raise ValueError("freeze_every and freeze_max must both be set, or both be 0")
         if self.type == "weekdays" and not self.weekdays:
             raise ValueError("type 'weekdays' needs weekdays")
         if self.type != "weekdays" and self.weekdays:
@@ -82,12 +77,18 @@ class HabitCreate(BaseModel):
     end_date: date | None = None
     stats_start_date: date | None = None
     sort_order: int = 0
+    freeze_every: int = Field(0, ge=0, le=366, description=FREEZE_EVERY)
+    freeze_max: int = Field(0, ge=0, le=10, description=FREEZE_MAX)
     schedule: ScheduleIn
 
     @model_validator(mode="after")
     def _limit_counts_days(self) -> Self:
         if self.kind == "limit" and self.schedule.times_per_day != 1:
             raise ValueError("limit habits count days, so times_per_day must be 1")
+        if self.kind == "limit" and self.freeze_max:
+            raise ValueError("limit habits have no streak freezes")
+        if (self.freeze_every > 0) != (self.freeze_max > 0):
+            raise ValueError("freeze_every and freeze_max must both be set, or both be 0")
         return self
 
 
@@ -101,6 +102,17 @@ class HabitUpdate(BaseModel):
     stats_start_date: date | None = None
     sort_order: int | None = None
     archived: bool | None = None
+    freeze_every: int | None = Field(None, ge=0, le=366, description=FREEZE_EVERY)
+    freeze_max: int | None = Field(None, ge=0, le=10, description=FREEZE_MAX)
+
+    @model_validator(mode="after")
+    def _freezes_together(self) -> Self:
+        every, most = self.freeze_every, self.freeze_max
+        if (every is None) != (most is None):
+            raise ValueError("send freeze_every and freeze_max together")
+        if every is not None and (every > 0) != (most > 0):
+            raise ValueError("freeze_every and freeze_max must both be set, or both be 0")
+        return self
 
 
 class HabitOut(BaseModel):
@@ -115,6 +127,8 @@ class HabitOut(BaseModel):
     stats_start_date: date | None
     archived: bool
     sort_order: int
+    freeze_every: int
+    freeze_max: int
     schedule: ScheduleOut
     schedules: list[ScheduleOut]
 

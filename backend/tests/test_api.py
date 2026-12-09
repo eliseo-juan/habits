@@ -28,8 +28,6 @@ def test_create_and_read_habit(client, alice):
         "weekdays": [0, 2, 4],
         "period_unit": None,
         "period_target": None,
-        "freeze_every": 0,
-        "freeze_max": 0,
         "effective_from": "2026-11-01",
     }
     assert (
@@ -493,16 +491,15 @@ def test_missing_a_day_inside_the_grace_period_can_still_be_filled(client, alice
     assert _statuses(client, alice)["2026-11-08"] == "done"
 
 
+def _log_days(client, account, habit, days):
+    for day in days:
+        client.post(f"/habits/{habit['id']}/logs/2026-11-{day:02d}/done", headers=account.auth())
+
+
 def test_streak_freezes_protect_the_streak_and_show_in_the_stats(client, alice):
-    habit = create_habit(
-        client,
-        alice,
-        start_date="2026-11-01",
-        schedule={**DAILY, "freeze_every": 3, "freeze_max": 2},
-    )
-    assert habit["schedule"]["freeze_every"] == 3
-    for day in (1, 2, 3, 5, 6, 7, 8):  # the 4th is empty
-        client.post(f"/habits/{habit['id']}/logs/2026-11-0{day}/done", headers=alice.auth())
+    habit = create_habit(client, alice, start_date="2026-11-01", freeze_every=3, freeze_max=2)
+    assert (habit["freeze_every"], habit["freeze_max"]) == (3, 2)
+    _log_days(client, alice, habit, (1, 2, 3, 5, 6, 7, 8))  # the 4th is empty
 
     stats = client.get(f"/habits/{habit['id']}/stats", headers=alice.auth()).json()
     assert (stats["current_streak"], stats["best_streak"]) == (7, 7)
@@ -511,25 +508,48 @@ def test_streak_freezes_protect_the_streak_and_show_in_the_stats(client, alice):
     assert _statuses(client, alice)["2026-11-04"] == "frozen"
 
 
-def test_changing_the_frequency_keeps_the_freezes_unless_given(client, alice):
-    habit = create_habit(
-        client,
-        alice,
-        start_date="2026-11-01",
-        schedule={**DAILY, "freeze_every": 7, "freeze_max": 3},
-    )
+def test_turning_freezes_on_later_protects_the_days_already_lived(client, alice):
+    habit = create_habit(client, alice, start_date="2026-11-01")
+    _log_days(client, alice, habit, (1, 2, 3, 4, 5, 6, 7, 9))  # the 8th is empty
+    url = f"/habits/{habit['id']}"
+    before = client.get(f"{url}/stats", headers=alice.auth()).json()
+    assert before["current_streak"] == 1
+    assert _statuses(client, alice)["2026-11-08"] == "failed"
+
+    patched = client.patch(url, json={"freeze_every": 7, "freeze_max": 3}, headers=alice.auth())
+    assert patched.status_code == 200, patched.text
+    after = client.get(f"{url}/stats", headers=alice.auth()).json()
+    assert (after["current_streak"], after["best_streak"], after["freezes"]) == (8, 8, 0)
+    assert _statuses(client, alice)["2026-11-08"] == "frozen"
+
+    off = client.patch(url, json={"freeze_every": 0, "freeze_max": 0}, headers=alice.auth())
+    assert off.status_code == 200
+    assert client.get(f"{url}/stats", headers=alice.auth()).json()["current_streak"] == 1
+
+
+def test_changing_the_frequency_does_not_touch_the_freezes(client, alice):
+    habit = create_habit(client, alice, start_date="2026-11-01", freeze_every=7, freeze_max=3)
     url = f"/habits/{habit['id']}/schedules"
     weekdays = {"type": "weekdays", "weekdays": [0, 1], "effective_from": "2026-11-05"}
-    kept = client.post(url, json=weekdays, headers=alice.auth()).json()["schedules"]
-    assert (kept[-1]["freeze_every"], kept[-1]["freeze_max"]) == (7, 3)
-
-    off = client.post(
-        url, json=weekdays | {"freeze_every": 0, "freeze_max": 0}, headers=alice.auth()
-    ).json()["schedules"]
-    assert (off[-1]["freeze_every"], off[-1]["freeze_max"]) == (0, 0)
-    assert (off[0]["freeze_every"], off[0]["freeze_max"]) == (7, 3)
+    changed = client.post(url, json=weekdays, headers=alice.auth()).json()
+    assert (changed["freeze_every"], changed["freeze_max"]) == (7, 3)
+    assert "freeze_every" not in changed["schedule"]
 
 
 def test_freeze_settings_must_be_given_together(client, alice):
-    body = {"name": "Walk", "schedule": {**DAILY, "freeze_every": 7}}
+    body = {"name": "Walk", "freeze_every": 7, "schedule": DAILY}
     assert client.post("/habits", json=body, headers=alice.auth()).status_code == 422
+    habit = create_habit(client, alice)
+    url = f"/habits/{habit['id']}"
+    assert client.patch(url, json={"freeze_every": 7}, headers=alice.auth()).status_code == 422
+    assert client.patch(url, json={"freeze_max": 3}, headers=alice.auth()).status_code == 422
+
+
+def test_limit_habits_have_no_freezes(client, alice):
+    body = {"name": "Sugar", "kind": "limit", "freeze_every": 7, "freeze_max": 3, "schedule": DAILY}
+    assert client.post("/habits", json=body, headers=alice.auth()).status_code == 422
+    habit = create_habit(client, alice, kind="limit")
+    patch = client.patch(
+        f"/habits/{habit['id']}", json={"freeze_every": 7, "freeze_max": 3}, headers=alice.auth()
+    )
+    assert patch.status_code == 422

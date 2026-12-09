@@ -64,8 +64,11 @@ export function HabitForm({ habit, onClose, onArchived }: { habit?: Habit; onClo
   const [startDate, setStartDate] = useState(habit?.start_date ?? today)
   const [endDate, setEndDate] = useState(habit?.end_date ?? "")
   const [schedule, setSchedule] = useState<Schedule>(
-    habit?.schedule ?? { type: "daily", times_per_day: 1, weekdays: null, period_unit: null, period_target: null, freeze_every: 0, freeze_max: 0 },
+    habit?.schedule ?? { type: "daily", times_per_day: 1, weekdays: null, period_unit: null, period_target: null },
   )
+  // Streak freezes belong to the habit, not to its schedule: they cover its whole history.
+  const [freezeEvery, setFreezeEvery] = useState(habit?.freeze_every ?? 0)
+  const [freezeMax, setFreezeMax] = useState(habit?.freeze_max ?? 0)
   const [busy, setBusy] = useState(false)
 
   const patch = (changes: Partial<Schedule>) => setSchedule((s) => ({ ...s, ...changes }))
@@ -104,13 +107,12 @@ export function HabitForm({ habit, onClose, onArchived }: { habit?: Habit; onClo
     weekdays: schedule.type === "weekdays" ? schedule.weekdays : null,
     period_unit: schedule.type === "times_per_period" ? schedule.period_unit : null,
     period_target: schedule.type === "times_per_period" ? schedule.period_target : null,
-    freeze_every: schedule.freeze_every,
-    freeze_max: schedule.freeze_max,
   }
 
   const save = () =>
     run(async () => {
-      const look = { name: name.trim(), icon: icon.trim() || null, color, priority, start_date: startDate, end_date: endDate || null }
+      const freezes = kind === "build" ? { freeze_every: freezeEvery, freeze_max: freezeMax } : {}
+      const look = { name: name.trim(), icon: icon.trim() || null, color, priority, start_date: startDate, end_date: endDate || null, ...freezes }
       if (!habit) {
         await api("/habits", { method: "POST", body: { ...look, kind, schedule: scheduleBody } })
         return
@@ -223,21 +225,24 @@ export function HabitForm({ habit, onClose, onArchived }: { habit?: Habit; onClo
               <input
                 type="checkbox"
                 className="size-6 accent-primary"
-                checked={schedule.freeze_max > 0}
-                onChange={(e) => patch(e.target.checked ? { freeze_every: schedule.type === "times_per_period" ? 4 : 7, freeze_max: 3 } : { freeze_every: 0, freeze_max: 0 })}
+                checked={freezeMax > 0}
+                onChange={(e) => {
+                  setFreezeEvery(e.target.checked ? (schedule.type === "times_per_period" ? 4 : 7) : 0)
+                  setFreezeMax(e.target.checked ? 3 : 0)
+                }}
               />
             </label>
-            {schedule.freeze_max > 0 && (
+            {freezeMax > 0 && (
               <>
                 <label className="flex items-center justify-between gap-3 pt-1">
                   <span className="text-sm text-muted-foreground">Uno cada ({periodUnitLabel(schedule)} seguidos)</span>
-                  <input type="number" inputMode="numeric" min={1} max={366} className={cn(field, "w-24 text-center")} value={schedule.freeze_every} onChange={(e) => patch({ freeze_every: Math.max(1, Number(e.target.value) || 1) })} />
+                  <input type="number" inputMode="numeric" min={1} max={366} className={cn(field, "w-24 text-center")} value={freezeEvery} onChange={(e) => setFreezeEvery(Math.max(1, Number(e.target.value) || 1))} />
                 </label>
                 <label className="flex items-center justify-between gap-3">
                   <span className="text-sm text-muted-foreground">Máximo guardados</span>
-                  <input type="number" inputMode="numeric" min={1} max={10} className={cn(field, "w-24 text-center")} value={schedule.freeze_max} onChange={(e) => patch({ freeze_max: Math.min(10, Math.max(1, Number(e.target.value) || 1)) })} />
+                  <input type="number" inputMode="numeric" min={1} max={10} className={cn(field, "w-24 text-center")} value={freezeMax} onChange={(e) => setFreezeMax(Math.min(10, Math.max(1, Number(e.target.value) || 1)))} />
                 </label>
-                <p className="px-1 text-xs text-muted-foreground">Un día fallado gasta un comodín y la racha sigue. Sin comodines, se rompe y se vacía la reserva.</p>
+                <p className="px-1 text-xs text-muted-foreground">Un día fallado gasta un comodín y la racha sigue. Sin comodines, se rompe y se vacía la reserva. Valen para todo el historial del hábito, también para los días ya pasados.</p>
               </>
             )}
           </Section>
@@ -288,4 +293,4 @@ export function HabitForm({ habit, onClose, onArchived }: { habit?: Habit; onClo
   )
 }
 
-const pick = (s: Schedule) => ({ type: s.type, times_per_day: s.times_per_day, weekdays: s.weekdays, period_unit: s.period_unit, period_target: s.period_target, freeze_every: s.freeze_every, freeze_max: s.freeze_max })
+const pick = (s: Schedule) => ({ type: s.type, times_per_day: s.times_per_day, weekdays: s.weekdays, period_unit: s.period_unit, period_target: s.period_target })

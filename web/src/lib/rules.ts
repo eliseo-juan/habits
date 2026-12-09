@@ -7,13 +7,10 @@ export type Schedule = {
   weekdays: number[] | null
   period_unit: "week" | "month" | null
   period_target: number | null
-  // Streak freezes: one is earned every `freeze_every` days (or weeks or months) done in a row, up to `freeze_max`. 0 = off.
-  freeze_every: number
-  freeze_max: number
 }
 
 export type Priority = 0 | 1 | 2 | 3
-export type Habit = { id: number; name: string; kind: Kind; color: string | null; icon: string | null; priority: Priority; start_date: string; end_date: string | null; stats_start_date: string | null; schedule: Schedule }
+export type Habit = { id: number; name: string; kind: Kind; color: string | null; icon: string | null; priority: Priority; start_date: string; end_date: string | null; stats_start_date: string | null; freeze_every: number; freeze_max: number; schedule: Schedule }
 export type Look = Pick<Habit, "name" | "color" | "icon">
 
 export type DayEntry = {

@@ -47,6 +47,8 @@ class Habit(Base):
     stats_start_date: Mapped[date | None] = mapped_column(Date)
     archived: Mapped[bool] = mapped_column(Boolean, default=False)
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    freeze_every: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    freeze_max: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime)
 
     schedules: Mapped[list[HabitSchedule]] = relationship(
@@ -66,8 +68,6 @@ class HabitSchedule(Base):
     weekdays: Mapped[int | None] = mapped_column(Integer)
     period_unit: Mapped[str | None] = mapped_column(String(8))
     period_target: Mapped[int | None] = mapped_column(Integer)
-    freeze_every: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
-    freeze_max: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
 class Log(Base):

@@ -87,7 +87,7 @@ export function HabitDetail({ habit, editing }: { habit: Habit; editing: boolean
           <div className="col-span-2">
             <StatCard
               icon={<Snowflake className="size-4 text-sky-300" />}
-              label={`Comodines · próximo en ${habit.schedule.freeze_every - overall.freeze_progress} ${periodUnitLabel(habit.schedule)}`}
+              label={`Comodines · próximo en ${habit.freeze_every - overall.freeze_progress} ${periodUnitLabel(habit.schedule)}`}
               value={`${overall.freezes} de ${overall.freeze_max}`}
             />
           </div>

@@ -34,8 +34,12 @@ def per_week(target, effective_from=date(2026, 1, 1)):
     )
 
 
-def timeline(schedules, logs=None, start=date(2026, 1, 1), end=None, stats_start=None):
+def timeline(
+    schedules, logs=None, start=date(2026, 1, 1), end=None, stats_start=None, freeze=(0, 0)
+):
     return HabitTimeline(
+        freeze_every=freeze[0],
+        freeze_max=freeze[1],
         start_date=start,
         end_date=end,
         stats_start_date=stats_start,
@@ -325,12 +329,6 @@ def test_grace_period_also_delays_failing_a_week():
     assert summarize(h, MON, sunday, monday, monday).failed == 1
 
 
-def freezing(every=3, cap=2, **kwargs):
-    return Schedule(
-        effective_from=date(2026, 1, 1), type="daily", freeze_every=every, freeze_max=cap, **kwargs
-    )
-
-
 def run_of(h, n):
     return summarize(h, MON, MON + timedelta(days=n - 1), MON + timedelta(days=n))
 
@@ -342,7 +340,7 @@ def logs_from(pattern):
 
 
 def test_freeze_is_earned_every_n_days_and_covers_a_failure():
-    h = timeline([freezing()], logs_from("xxx-xx"))
+    h = timeline([daily()], logs_from("xxx-xx"), freeze=(3, 2))
     stats = run_of(h, 6)
     assert stats.current_streak == 5
     assert stats.best_streak == 5
@@ -352,7 +350,7 @@ def test_freeze_is_earned_every_n_days_and_covers_a_failure():
 
 
 def test_a_failure_without_a_freeze_resets_streak_and_bank():
-    h = timeline([freezing(every=3)], logs_from("xx-xxx"))
+    h = timeline([daily()], logs_from("xx-xxx"), freeze=(3, 2))
     stats = run_of(h, 6)
     assert stats.current_streak == 3
     assert stats.best_streak == 3
@@ -360,7 +358,7 @@ def test_a_failure_without_a_freeze_resets_streak_and_bank():
 
 
 def test_bank_is_capped_and_reset_when_the_streak_breaks():
-    h = timeline([freezing(every=2, cap=2)], logs_from("xxxxxx---"))
+    h = timeline([daily()], logs_from("xxxxxx---"), freeze=(2, 2))
     stats = run_of(h, 9)
     # six done earn three freezes but only two fit; two failures spend them, the third breaks.
     assert stats.current_streak == 0
@@ -369,7 +367,7 @@ def test_bank_is_capped_and_reset_when_the_streak_breaks():
 
 
 def test_skipped_days_neither_earn_nor_spend_freezes():
-    h = timeline([freezing(every=2)], logs_from("xsx"))
+    h = timeline([daily()], logs_from("xsx"), freeze=(2, 2))
     stats = run_of(h, 3)
     assert (stats.current_streak, stats.freezes, stats.freeze_progress) == (2, 1, 0)
 
@@ -380,18 +378,24 @@ def test_freezes_do_nothing_when_off():
     assert (stats.current_streak, stats.best_streak, stats.freezes) == (2, 3, 0)
 
 
-def test_freeze_settings_are_versioned_by_effective_from():
-    later = Schedule(
-        effective_from=MON + timedelta(days=3), type="daily", freeze_every=2, freeze_max=1
-    )
-    # The failure before the new setting starts has no freeze to use.
-    h = timeline([daily(), later], logs_from("xx-xx"))
-    stats = run_of(h, 5)
-    assert (stats.current_streak, stats.best_streak) == (2, 2)
+def test_freezes_cover_the_whole_history_whatever_the_schedule_versions():
+    # A frequency change in the middle of the history does not hide the habit's freezes.
+    later = daily(effective_from=MON + timedelta(days=3))
+    h = timeline([daily(), later], logs_from("xxx-xx"), freeze=(3, 2))
+    stats = run_of(h, 6)
+    assert (stats.current_streak, stats.freezes) == (5, 0)
+
+
+def test_turning_freezes_on_protects_days_already_lived():
+    pattern = logs_from("xxxxxxx-xx")
+    off = run_of(timeline([daily()], pattern), 10)
+    on = run_of(timeline([daily()], pattern, freeze=(7, 3)), 10)
+    assert off.current_streak == 2
+    assert (on.current_streak, on.best_streak, on.freezes) == (9, 9, 0)
 
 
 def test_frozen_days_show_in_the_calendar():
-    h = timeline([freezing()], logs_from("xxx-xx"))
+    h = timeline([daily()], logs_from("xxx-xx"), freeze=(3, 2))
     today = MON + timedelta(days=6)
     statuses = day_statuses(h, MON, MON + timedelta(days=5), today)
     assert statuses[MON + timedelta(days=3)] is DayStatus.FROZEN
@@ -400,16 +404,9 @@ def test_frozen_days_show_in_the_calendar():
 
 
 def test_weekly_habits_earn_and_spend_freezes_per_week():
-    sched = Schedule(
-        effective_from=date(2026, 1, 1),
-        type="times_per_period",
-        period_unit="week",
-        period_target=1,
-        freeze_every=2,
-        freeze_max=1,
-    )
+    sched = per_week(1)
     weeks = [MON + timedelta(weeks=i) for i in range(4)]
-    h = timeline([sched], {weeks[0]: done(), weeks[1]: done(), weeks[3]: done()})
+    h = timeline([sched], {weeks[0]: done(), weeks[1]: done(), weeks[3]: done()}, freeze=(2, 1))
     today = MON + timedelta(weeks=4, days=1)
     stats = summarize(h, MON, today, today)
     # Two weeks done earn a freeze, the empty third week spends it, the fourth is done again.

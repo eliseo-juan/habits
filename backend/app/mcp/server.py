@@ -30,7 +30,7 @@ mcp = MCPServer(
         "Past dates can be marked or corrected. Skipped days are excused: they do not count for or against stats. "
         "A due day left unmarked fails once the user's grace period after it ends has passed; "
         "'miss' records that the user did not do it, failing the day right away. "
-        "A habit can bank streak freezes (freeze_every / freeze_max): one is earned every freeze_every "
+        "A habit can bank streak freezes (freeze_every / freeze_max, a setting of the habit that covers its whole history): one is earned every freeze_every "
         "units done in a row, and a failed day spends one to keep the streak alive. "
         "A habit's kind is 'build' (success is doing it) or 'limit' (success is not doing it): "
         "marking a limit habit done records that the user did the thing they are limiting."
@@ -64,6 +64,8 @@ def _habit_line(habit, today: date) -> dict[str, Any]:
         "name": out.name,
         "kind": out.kind,
         "priority": out.priority,
+        "freeze_every": out.freeze_every,
+        "freeze_max": out.freeze_max,
         "schedule": out.schedule.model_dump(exclude_none=True),
     }
 
@@ -191,6 +193,8 @@ def create_habit(
             icon=icon,
             color=color,
             priority=priority,
+            freeze_every=freeze_every,
+            freeze_max=freeze_max,
             start_date=date.fromisoformat(start_date) if start_date else None,
             schedule=ScheduleIn(
                 type=schedule_type,
@@ -198,8 +202,6 @@ def create_habit(
                 weekdays=weekdays,
                 period_unit=period_unit,
                 period_target=period_target,
-                freeze_every=freeze_every,
-                freeze_max=freeze_max,
             ),
         )
         habit = habits.create_habit(db, principal.user, data, utcnow())
@@ -216,10 +218,14 @@ def update_habit(
     end_date: str | None = None,
     stats_start_date: str | None = None,
     archived: bool | None = None,
+    freeze_every: int | None = None,
+    freeze_max: int | None = None,
 ) -> dict[str, Any]:
     """Edit a habit's details. Only the arguments given change. Use change_schedule for frequency.
 
     priority is a colored flag: 0 none, 1 low (blue), 2 medium (yellow), 3 high (red).
+    Streak freezes (freeze_every and freeze_max, always together; 0 and 0 turns them off) cover the
+    habit's whole history, so enabling them also protects the days already lived.
     """
     given = {
         "name": name,
@@ -229,6 +235,8 @@ def update_habit(
         "end_date": date.fromisoformat(end_date) if end_date else None,
         "stats_start_date": date.fromisoformat(stats_start_date) if stats_start_date else None,
         "archived": archived,
+        "freeze_every": freeze_every,
+        "freeze_max": freeze_max,
     }
     with _session(write=True) as (db, principal):
         data = HabitUpdate(**{k: v for k, v in given.items() if v is not None})
@@ -245,14 +253,8 @@ def change_schedule(
     weekdays: list[int] | None = None,
     period_unit: Literal["week", "month"] | None = None,
     period_target: int | None = None,
-    freeze_every: int | None = None,
-    freeze_max: int | None = None,
 ) -> dict[str, Any]:
-    """Change a habit's frequency and/or streak freezes from a date on (past dates allowed); recorded days are never changed.
-
-    Leave freeze_every and freeze_max out to keep the freezes in effect; pass both (0 and 0 to turn them off).
-    """
-    freezes = {"freeze_every": freeze_every, "freeze_max": freeze_max}
+    """Change a habit's frequency from a date on (past dates allowed); recorded days are never changed."""
     with _session(write=True) as (db, principal):
         data = ScheduleCreate(
             effective_from=date.fromisoformat(effective_from),
@@ -261,7 +263,6 @@ def change_schedule(
             weekdays=weekdays,
             period_unit=period_unit,
             period_target=period_target,
-            **{k: v for k, v in freezes.items() if v is not None},
         )
         habit = habits.set_schedule(db, principal.user, habit_id, data)
         return _habit_line(habit, user_today(principal.user, utcnow()))

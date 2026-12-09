@@ -33,8 +33,6 @@ class Schedule:
     weekdays: frozenset[int] = frozenset()
     period_unit: PeriodUnit | None = None
     period_target: int | None = None
-    freeze_every: int = 0
-    freeze_max: int = 0
 
 
 @dataclass(frozen=True)
@@ -52,6 +50,10 @@ class HabitTimeline:
     schedules: tuple[Schedule, ...]
     logs: Mapping[date, DayLog] = field(default_factory=dict)
     kind: HabitKind = "build"
+    # Streak freezes: one is earned every `freeze_every` units done in a row, banking at most
+    # `freeze_max`. It is a setting of the habit, so it covers the whole history; 0 turns it off.
+    freeze_every: int = 0
+    freeze_max: int = 0
 
 
 @dataclass(frozen=True)
@@ -71,8 +73,6 @@ class Unit:
     first_day: date
     last_day: date
     outcome: DayStatus
-    freeze_every: int = 0
-    freeze_max: int = 0
 
 
 @dataclass(frozen=True)
@@ -266,8 +266,7 @@ def _units(
             continue
         if schedule.type != "times_per_period":
             if _scheduled_weekday(schedule, day):
-                outcome = day_status(habit, day, today, settled)
-                units.append(Unit(day, day, outcome, schedule.freeze_every, schedule.freeze_max))
+                units.append(Unit(day, day, day_status(habit, day, today, settled)))
             continue
         assert schedule.period_target is not None and schedule.period_unit is not None
         period = _period_days(habit, schedule, day)
@@ -288,9 +287,7 @@ def _units(
             outcome = DayStatus.NOT_DUE if cut_short else DayStatus.FAILED
         else:
             outcome = DayStatus.PENDING
-        units.append(
-            Unit(period[0], period[1], outcome, schedule.freeze_every, schedule.freeze_max)
-        )
+        units.append(Unit(period[0], period[1], outcome))
     return units
 
 
@@ -300,7 +297,7 @@ def _limit_period_outcome(slips: int, allowance: int, last_day: date, settled: d
     return DayStatus.DONE if last_day < settled else DayStatus.PENDING
 
 
-def _streaks(units: list[Unit], today: date) -> Streaks:
+def _streaks(units: list[Unit], today: date, freeze_every: int, freeze_max: int) -> Streaks:
     """Replays the units in order.
 
     Every `freeze_every` units done in a row earn one freeze, up to `freeze_max`. A failure spends a
@@ -312,13 +309,12 @@ def _streaks(units: list[Unit], today: date) -> Streaks:
     for unit in units:
         if unit.first_day > today:
             continue
-        freezes = min(freezes, unit.freeze_max)
         if unit.outcome is DayStatus.DONE:
             current += 1
             best = max(best, current)
             progress += 1
-            if unit.freeze_every and progress >= unit.freeze_every:
-                freezes = min(freezes + 1, unit.freeze_max)
+            if freeze_every and progress >= freeze_every:
+                freezes = min(freezes + 1, freeze_max)
                 progress = 0
         elif unit.outcome is DayStatus.FAILED:
             progress = 0
@@ -332,7 +328,8 @@ def _streaks(units: list[Unit], today: date) -> Streaks:
 
 def frozen_days(habit: HabitTimeline, today: date, settled: date | None = None) -> frozenset[date]:
     """First days of the failed units that a freeze covered."""
-    return _streaks(_units(habit, today, today, settled), today).frozen
+    units = _units(habit, today, today, settled)
+    return _streaks(units, today, habit.freeze_every, habit.freeze_max).frozen
 
 
 def day_statuses(
@@ -357,8 +354,7 @@ def summarize(
     failed = sum(1 for u in in_range if u.outcome is DayStatus.FAILED)
     skipped = sum(1 for u in in_range if u.outcome is DayStatus.SKIPPED)
     percentage = round(100 * done / (done + failed), 1) if done + failed else None
-    streaks = _streaks(all_units, today)
-    schedule = schedule_on(habit.schedules, today)
+    streaks = _streaks(all_units, today, habit.freeze_every, habit.freeze_max)
     return Stats(
         done,
         failed,
@@ -367,6 +363,6 @@ def summarize(
         streaks.current,
         streaks.best,
         streaks.freezes,
-        schedule.freeze_max if schedule else 0,
+        habit.freeze_max,
         streaks.progress,
     )
