@@ -11,7 +11,6 @@ from pydantic import AnyHttpUrl
 from sqlalchemy import text
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.routing import Route
-from starlette.staticfiles import StaticFiles
 
 from app.admin import mount_admin
 from app.api import account, habits, views
@@ -141,9 +140,6 @@ def create_app() -> FastAPI:
         )
 
     mount_admin(app)
-
-    if web_dir := get_settings().web_dir:
-        app.mount("/", StaticFiles(directory=web_dir, html=True), name="web")
 
     return app
 

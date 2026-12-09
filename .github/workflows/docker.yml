@@ -1,6 +1,6 @@
 name: 🐳 Docker image
 
-# Called from ✅ CI when anything in the image changes (backend/, web/, Dockerfile): builds it and checks it starts.
+# Called from ✅ CI when anything in the image changes (backend/, Dockerfile): builds it and checks it starts.
 # Publishing to ghcr.io is the 🚀 Publish image job in ✅ CI.
 on:
   workflow_call:

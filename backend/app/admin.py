@@ -33,7 +33,7 @@ TEST_NOTIFICATION = Notification(title="SmartHabits", message="Test notification
 
 
 class AdminAuth(AuthenticationBackend):
-    """Signs in with the app's own accounts and web session cookie; only admins get in."""
+    """Signs in with the app's own accounts and session cookie; only admins get in."""
 
     def __init__(self, throttle: security.LoginThrottle):
         settings = get_settings()

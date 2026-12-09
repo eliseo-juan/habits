@@ -27,7 +27,7 @@ Limit habits (things you are cutting down on) never count as to-do here. Marks m
 ## How it works
 
 - It reads `GET /today` with the token, through a `DataUpdateCoordinator` that polls every 15 minutes. That covers the day rollover and any missed update.
-- On setup it registers a local-only Home Assistant webhook and subscribes it on the server (`POST /webhooks`). Any change made elsewhere (web app, mobile app, MCP, a reminder) pings it, and the integration refreshes at once. The webhook URL comes from Home Assistant's local network URL (Settings → System → Network) and must be reachable from the server; without it the integration still works, on polling only. Removing the integration unsubscribes it.
+- On setup it registers a local-only Home Assistant webhook and subscribes it on the server (`POST /webhooks`). Any change made elsewhere (mobile app, MCP, a reminder) pings it, and the integration refreshes at once. The webhook URL comes from Home Assistant's local network URL (Settings → System → Network) and must be reachable from the server; without it the integration still works, on polling only. Removing the integration unsubscribes it.
 - A rejected token opens a re-authentication prompt.
 
 ```

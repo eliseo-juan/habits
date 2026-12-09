@@ -6,7 +6,5 @@
 **/*.egg-info
 backend/data
 backend/tests
-web/node_modules
-web/dist
 mobile
 data

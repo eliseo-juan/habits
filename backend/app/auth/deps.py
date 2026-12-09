@@ -42,7 +42,7 @@ def writer(principal: Annotated[Principal, Depends(current_principal)]) -> Princ
 
 def token_manager(principal: Annotated[Principal, Depends(current_principal)]) -> Principal:
     if not principal.can_manage_tokens:
-        raise Forbidden("token management needs a web session or the mobile app")
+        raise Forbidden("token management needs a login session or the mobile app")
     return principal
 
 

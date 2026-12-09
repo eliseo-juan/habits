@@ -1,6 +1,6 @@
 # SmartHabits mobile app
 
-Android and iOS app for SmartHabits, built with Expo (SDK 58) and expo-router. It has the same screens as the [web app](../web/README.md), plus home screen and lock screen widgets, and an offline cache and push notifications. The UI is in Spanish.
+Android and iOS app for SmartHabits, built with Expo (SDK 58) and expo-router. It has Today, Habits, Progress and Settings screens, home screen and lock screen widgets, an offline cache and push notifications. The UI is in Spanish.
 
 ## Run it
 
@@ -38,7 +38,6 @@ src/
   theme.ts
 ```
 
-`src/lib/rules.ts` and `src/lib/data.tsx` mirror the web app's, so both clients behave the same.
 
 ### Signing in
 

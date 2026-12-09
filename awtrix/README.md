@@ -29,7 +29,7 @@ The clock verifies the server's HTTPS certificate, so the server needs one the c
 
 ## How it works
 
-Every few minutes, and whenever the app comes back on screen with data older than 30 s, the script calls `GET /awtrix/today`. The server already leaves out limit habits and returns the pending and done habits with their colors, so the script only draws. A habit marked anywhere (web app, mobile app, Claude, a reminder, Home Assistant) appears on the clock at the next refresh.
+Every few minutes, and whenever the app comes back on screen with data older than 30 s, the script calls `GET /awtrix/today`. The server already leaves out limit habits and returns the pending and done habits with their colors, so the script only draws. A habit marked anywhere (mobile app, Claude, a reminder, Home Assistant) appears on the clock at the next refresh.
 
 Settings are declared in the `# @config` header of `habits.be`; bump `# @version` when changing the script.
 

@@ -1,14 +1,13 @@
 # AGENTS.md
 
-SmartHabits, a self-hosted habit tracker. One FastAPI backend serves a REST API, a remote MCP server, the
-built PWA and reminder/webhook delivery. Personal project: the owner is the only contributor.
+SmartHabits, a self-hosted habit tracker. One FastAPI backend serves a REST API, a remote MCP server and
+reminder/webhook delivery. Personal project: the owner is the only contributor.
 
 ## Layout
 
 | Path | What | Stack |
 |---|---|---|
 | `backend/` | Server: `app/`, `migrations/`, `tests/` | Python 3.14, FastAPI, SQLAlchemy, Alembic |
-| `web/` | PWA | React, Vite, Tailwind, shadcn |
 | `mobile/` | Native app (see `mobile/AGENTS.md`) | Expo |
 | `custom_components/habits/`, `tests_ha/` | Home Assistant integration (HACS) | |
 | `awtrix/` | AWTRIX clock app | |
@@ -44,7 +43,6 @@ Backend (from `backend/`, venv in `backend/.venv`):
 .venv/bin/alembic upgrade head && .venv/bin/alembic check   # models and migrations agree
 ```
 
-- Web (`web/`): `npm ci`, `npm run lint`, `npm run build`.
 - Mobile: see `mobile/AGENTS.md`.
 - Home Assistant (`tests_ha/`): `pytest -q` with `pytest-homeassistant-custom-component`.
 
@@ -61,10 +59,9 @@ status: it passes when every component that ran passed. Tags and manual runs che
 | Workflow | Runs when | Checks |
 |---|---|---|
 | `🐍 Backend` (`backend.yml`) | `backend/`, `ruff.toml` | Ruff, pytest, migrations round-trip, pip-audit |
-| `🌐 Web` (`web.yml`) | `web/` | oxlint, build (includes `tsc`), npm audit |
 | `📱 Mobile` (`mobile.yml`) | `mobile/` | Typecheck, Android prebuild, JS bundle |
 | `🏠 Home Assistant` (`home-assistant.yml`) | `custom_components/`, `tests_ha/`, `hacs.json` | Ruff, HA test harness |
-| `🐳 Docker image` (`docker.yml`) | `backend/`, `web/`, `Dockerfile` | Image builds and answers `/health` |
+| `🐳 Docker image` (`docker.yml`) | `backend/`, `Dockerfile` | Image builds and answers `/health` |
 
 Delivery is marked 🚀: `🚀 Publish image` (in `ci.yml`, pushes to `main` and tags that change
 the image), `🚀 Mobile OTA update` (pushes to `main` touching `mobile/`) and
@@ -77,7 +74,7 @@ and an entry in `CI ok`'s `needs`.
 
 - Schema change → new Alembic migration in `backend/migrations/versions/` (numbered `000N_name.py`)
   that also downgrades cleanly.
-- API change → check every client: `web/`, `mobile/`, `custom_components/habits/`,
+- API change → check every client: `mobile/`, `custom_components/habits/`,
   `awtrix/` and the MCP tools.
 - Ship behavior changes with tests and bug fixes with a regression test.
 - PRs target `main`. Commit subjects are imperative and prefixed with the area when it

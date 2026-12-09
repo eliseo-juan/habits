@@ -5,14 +5,12 @@ from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
-from fastapi.testclient import TestClient
 from sqlalchemy import inspect, text
 
 from app import cli
 from app.backup import KEEP, backup_sqlite
 from app.config import get_settings
 from app.db import Base, make_engine
-from app.main import create_app
 
 
 def test_migrations_build_the_models_schema(tmp_path, monkeypatch):
@@ -120,14 +118,3 @@ def test_cli_sets_the_password_of_an_existing_account(db, monkeypatch, client):
         "/auth/login", json={"email": "dave@example.com", "password": "new-password"}
     )
     assert response.status_code == 200
-
-
-def test_serves_the_web_app_without_hiding_the_api(db, clock, tmp_path, monkeypatch):
-    (tmp_path / "index.html").write_text("<title>Hábitos</title>")
-    monkeypatch.setenv("HABITS_WEB_DIR", str(tmp_path))
-    get_settings.cache_clear()
-    with TestClient(create_app()) as client:
-        assert "Hábitos" in client.get("/").text
-        assert client.get("/health").json() == {"status": "ok"}
-        assert client.get("/today").status_code == 401
-        assert client.get("/missing.js").status_code == 404
